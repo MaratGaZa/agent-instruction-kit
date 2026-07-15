@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --all-groups --locked
+      - run: uv run ruff check .
+      - run: uv run pytest
+      - run: uv run python scripts/install_skills.py --target /tmp/agent-instruction-kit-skills
+      - run: uv run python scripts/install_skills.py --target /tmp/agent-instruction-kit-skills --check

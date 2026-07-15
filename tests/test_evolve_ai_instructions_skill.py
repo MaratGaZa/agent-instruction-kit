@@ -6,7 +6,7 @@ from pathlib import Path
 from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL_DIR = ROOT / "evolve-ai-instructions"
+SKILL_DIR = ROOT / "skills" / "evolve-ai-instructions"
 
 
 def load_validator() -> ModuleType:
