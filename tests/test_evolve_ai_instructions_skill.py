@@ -83,6 +83,21 @@ def test_example_proposal_is_valid_json_and_contract() -> None:
     assert validator.validate_proposal(example) == []
 
 
+def test_bilingual_readmes_match_current_package_versions() -> None:
+    manifest = json.loads((SKILL_DIR / "manifest.json").read_text(encoding="utf-8"))
+    english = (SKILL_DIR / "README.md").read_text(encoding="utf-8")
+    russian = (SKILL_DIR / "docs" / "ru" / "README.md").read_text(encoding="utf-8")
+
+    assert "[Русская версия](docs/ru/README.md)" in english
+    assert "[English version](../../README.md)" in russian
+    for document in (english, russian):
+        assert f'"version": "{manifest["version"]}"' in document
+        assert (
+            f'"protocol_schema_version": "{manifest["protocol_schema_version"]}"'
+            in document
+        )
+
+
 def test_accepts_independently_approved_evaluated_change() -> None:
     validator = load_validator()
 

@@ -1,0 +1,83 @@
+{
+  "schema_version": "1.0.0",
+  "proposal_id": "evolve-ai-instructions-readme-20260715-001",
+  "status": "accepted",
+  "proposed_by": "agent:codex",
+  "target": {
+    "id": "evolve-ai-instructions",
+    "kind": "skill",
+    "path": "evolve-ai-instructions",
+    "current_version": "1.0.0",
+    "candidate_version": "1.0.1"
+  },
+  "change": {
+    "level": "patch",
+    "hypothesis": "Bilingual package documentation explains the skill structure without changing its agent workflow or protocol schema.",
+    "summary": "Add canonical English package documentation and maintain the Russian original under docs/ru."
+  },
+  "evidence": [
+    {
+      "id": "owner-language-requirement",
+      "kind": "user-feedback",
+      "artifact_ref": "chat://2026-07-15/bilingual-skill-readme-request",
+      "independence_key": "owner-request-20260715",
+      "finding": "The owner requires English canonical documentation and a maintained Russian original with the same filename.",
+      "critical": false,
+      "reproducer_ref": ""
+    },
+    {
+      "id": "package-documentation-gap",
+      "kind": "review",
+      "artifact_ref": "git:ef5fdef",
+      "independence_key": "repository-tree-review-ef5fdef",
+      "finding": "The accepted skill package has no tracked human-facing README or multilingual documentation contract.",
+      "critical": false,
+      "reproducer_ref": ""
+    }
+  ],
+  "evaluation": {
+    "baseline_cases": ["package-structure-is-not-explained-for-humans"],
+    "holdout_cases": [
+      "skill-discovery-metadata-remains-valid",
+      "proposal-schema-remains-version-1-0-0",
+      "language-links-resolve-bidirectionally"
+    ],
+    "acceptance_criteria": [
+      "The package root contains an English README.md.",
+      "The Russian README.md is maintained under docs/ru with a link to English.",
+      "Both documents describe the same current package structure and versions.",
+      "Skill behavior and protocol schema remain unchanged."
+    ],
+    "results": [
+      {
+        "case_id": "package-structure-is-not-explained-for-humans",
+        "baseline_pass": false,
+        "candidate_pass": true
+      },
+      {
+        "case_id": "skill-discovery-metadata-remains-valid",
+        "baseline_pass": true,
+        "candidate_pass": true
+      },
+      {
+        "case_id": "proposal-schema-remains-version-1-0-0",
+        "baseline_pass": true,
+        "candidate_pass": true
+      },
+      {
+        "case_id": "language-links-resolve-bidirectionally",
+        "baseline_pass": false,
+        "candidate_pass": true
+      }
+    ]
+  },
+  "approval": {
+    "approved_by": "human:owner",
+    "approved_at": "2026-07-15T19:00:00+04:00"
+  },
+  "rollback": {
+    "strategy": "git-revert",
+    "ref": "ef5fdef",
+    "verified": true
+  }
+}
