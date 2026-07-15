@@ -1,0 +1,1783 @@
+diff --git a/skills/evolve-ai-instructions/README.md b/skills/evolve-ai-instructions/README.md
+index 8c88a1a..166e99d 100644
+--- a/skills/evolve-ai-instructions/README.md
++++ b/skills/evolve-ai-instructions/README.md
+@@ -17,7 +17,8 @@ evolve-ai-instructions/
+ │   └── evaluation-protocol.md
+ ├── assets/
+ │   ├── change-proposal.example.json
+-│   └── project-adapter.example.md
++│   ├── project-adapter.example.md
++│   └── release-policy.example.json
+ ├── docs/
+ │   └── ru/
+ │       └── README.md
+@@ -45,8 +46,8 @@ The manifest stores package-level identity and versioning:
+ ```json
+ {
+   "name": "evolve-ai-instructions",
+-  "version": "1.0.1",
+-  "protocol_schema_version": "1.0.0",
++  "version": "2.0.0",
++  "protocol_schema_version": "2.0.0",
+   "canonical_entrypoint": "SKILL.md"
+ }
+ ```
+@@ -86,8 +87,15 @@ larger reference only when it performs an instruction-evolution task.
+ This is a machine-readable template for an instruction-change proposal. JSON is used because it is
+ unambiguous, model-independent, suitable for CI, and deterministic to validate.
+ 
+-The proposal records the target, versions, hypothesis, evidence, baseline and holdout cases, results,
+-approval, and rollback reference.
++The v2 proposal records hashed candidate, evidence, evaluator, input, output, tool-trace, approval,
++and rollback data. Cases link to frozen criteria, and every accepted baseline/candidate run records a
++criterion-level result and rationale.
++
++## `assets/release-policy.example.json`
++
++The release-policy template is the portable boundary between core validation and local identity
++governance. It lists trusted principal/provider pairs, their roles, and roles required for promotion.
++Projects own and version the concrete policy; the core skill contains no project identities.
+ 
+ ## `assets/project-adapter.example.md`
+ 
+@@ -96,6 +104,7 @@ This template isolates environment-specific behavior from the portable core. An
+ - repository paths;
+ - validation commands;
+ - approval roles;
++- authenticated export of provider attestations and remote artifacts;
+ - security and compliance requirements;
+ - stack or architecture constraints.
+ 
+@@ -104,19 +113,28 @@ versioning, or rollback gates.
+ 
+ ## `scripts/validate_proposal.py`
+ 
+-The dependency-free Python validator checks deterministic invariants rather than subjective output
+-quality:
++The dependency-free Python validator exposes cumulative validation levels:
++
++- `lint` checks schema, lifecycle, semantic versions, evidence gates, cases, runs, criterion results,
++  timestamps, and artifact metadata without reading referenced state;
++- `verify` also resolves local artifacts, validates SHA-256, confirms the target file, and resolves
++  the full rollback commit in a supplied Git repository;
++- `gate` also requires an accepted proposal and applies a supplied approval policy.
+ 
+-- semantic version compatibility;
+-- sufficient independent evidence;
+-- the critical-incident reproducer exception;
+-- baseline/holdout separation;
+-- complete evaluation results;
+-- self-approval prevention;
+-- a verified rollback reference.
++Example portable invocation:
++
++```bash
++python <resolved-skill-directory>/scripts/validate_proposal.py lint <proposal.json>
++python <resolved-skill-directory>/scripts/validate_proposal.py verify <proposal.json> \
++  --repo-root <repository>
++python <resolved-skill-directory>/scripts/validate_proposal.py gate <proposal.json> \
++  --repo-root <repository> --policy <release-policy.json>
++```
+ 
+-The AI agent performs semantic analysis; the script enforces the parts that must remain mechanical and
+-repeatable.
++The validator does not judge prose, prove causal independence, or authenticate a remote account. A
++human reviews semantic quality, and a provider-specific adapter obtains authoritative attestations
++when required. Consequently, its messages distinguish valid structure, verified artifacts, and a
++policy-backed release gate.
+ 
+ ## Language Layout
+ 
+diff --git a/skills/evolve-ai-instructions/SKILL.md b/skills/evolve-ai-instructions/SKILL.md
+index 1ed5db5..bb238eb 100644
+--- a/skills/evolve-ai-instructions/SKILL.md
++++ b/skills/evolve-ai-instructions/SKILL.md
+@@ -5,60 +5,72 @@ description: Improve AI skills, rules, prompts, agent instructions, and reusable
+ 
+ # Evolve AI Instructions
+ 
+-Create a reversible instruction change from evidence. Treat the instruction as a behavioral artifact:
+-compare the current and candidate versions, preserve held-out evaluation cases, and require an
+-independent promotion decision.
++Create a reversible, evidence-backed instruction change. Compare the current and candidate
++instructions against frozen inputs, preserve held-out cases, and separate structural validation from
++artifact verification and the project release decision.
+ 
+-Protocol version: `1.0.0`.
++Protocol version: `2.0.0`.
+ 
+ ## Workflow
+ 
+ 1. Identify one target instruction and its current semantic version. Do not combine unrelated
+-   skills, rules, prompts, or policies in one proposal.
+-2. Collect raw evidence. A summary may locate a session, but it does not qualify without a stable
+-   reference to the underlying task, output, diff, log, review, incident, or test.
+-3. Read [the evaluation protocol](references/evaluation-protocol.md). Classify the proposed change
+-   as `patch`, `minor`, or `major` and state a falsifiable behavioral hypothesis.
+-4. Create a proposal from [the JSON template](assets/change-proposal.example.json). Keep evidence
+-   cases separate from at least one held-out case that did not motivate the change.
+-   If the environment needs local paths, commands, or approval roles, create a separate adapter from
+-   [the adapter template](assets/project-adapter.example.md).
+-5. Run the current and candidate instructions against the same evaluation inputs. Record observable
+-   outputs and pass/fail results; do not let the candidate author rewrite failed criteria afterward.
+-6. Validate the proposal:
++   behaviors in one proposal.
++2. Collect raw evidence. A summary may locate evidence but does not qualify without a retained,
++   redacted artifact and SHA-256 digest.
++3. Read [the evaluation protocol](references/evaluation-protocol.md). State a falsifiable hypothesis,
++   choose `patch`, `minor`, or `major`, and define criteria before running the candidate.
++4. Start with [the proposal template](assets/change-proposal.example.json). A `draft` may be
++   incomplete. Before changing it to `candidate`, freeze the diff, evaluator configuration, baseline
++   and held-out inputs, criteria, rollback commit, and qualifying evidence.
++5. Run the current and candidate instructions against the same case inputs. For every run retain the
++   actual output, tool trace, criterion-level result, and rationale. Do not rewrite criteria after
++   observing failures.
++6. Use the resolved skill directory from the active skill source locator; never assume `.agents/`:
+ 
+    ```bash
+-   python .agents/skills/evolve-ai-instructions/scripts/validate_proposal.py <proposal.json>
++   python <resolved-skill-directory>/scripts/validate_proposal.py lint <proposal.json>
++   python <resolved-skill-directory>/scripts/validate_proposal.py verify <proposal.json> \
++     --repo-root <repository>
++   python <resolved-skill-directory>/scripts/validate_proposal.py gate <proposal.json> \
++     --repo-root <repository> --policy <release-policy.json>
+    ```
+ 
+-7. Ask a human owner or an independent reviewer to accept or reject the candidate. The author must
+-   not approve the same proposal.
+-8. On acceptance, update the target's version and changelog, commit the exact candidate and proposal,
+-   and retain the pre-change Git reference as the rollback point. On regression, revert the accepted
+-   commit and mark the proposal `rolled-back`; do not maintain copied legacy bodies.
++7. Ask a human owner or independent reviewer to decide. An `accepted` proposal records a hashed
++   attestation and policy. The supplied policy must match the recorded digest and trust that exact
++   principal/provider and required role; the proposer cannot be the approver.
++8. Promote only the exact verified candidate. Commit its proposal and evaluation artifacts. On a
++   regression, revert through version control, retain regression and post-check artifacts, and mark
++   the proposal `rolled-back`.
++
++## Validation Levels
++
++- `lint` checks schema, semantic versions, lifecycle requirements, case separation, complete runs,
++  criterion results, timestamps, and artifact metadata. It reads no referenced state.
++- `verify` also resolves local artifacts, checks SHA-256 digests, confirms the target exists, and
++  resolves the full immutable rollback commit in the supplied Git repository.
++- `gate` also requires `status=accepted` and applies a supplied project approval policy.
++
++These levels are cumulative. `lint` does not mean artifacts are genuine; `verify` does not
++authenticate a remote account; `gate` trusts the supplied policy and retained attestation. A
++provider-specific adapter must independently obtain or authenticate that attestation when required.
+ 
+ ## Non-Negotiable Gates
+ 
+-- Do not edit or activate a target directly from chat memory or a generated summary.
+-- Require two independent qualifying evidence sources, or one critical incident plus a reproducer.
+-- Require baseline cases, held-out cases, explicit acceptance criteria, and candidate results.
+-- Do not use the same observation as both training evidence and held-out evaluation.
+-- Do not expose secrets, personal chat content, or sensitive logs in the proposal; store redacted
+-  references and minimum necessary excerpts.
+-- Do not let this skill approve a change to itself. Evaluate self-changes with a frozen prior version
+-  of the protocol and require human approval.
+-- Keep project, stack, framework, architecture, model, and vendor instructions in a separate adapter.
+-  The core protocol contains only evidence, evaluation, lifecycle, versioning, and rollback rules.
++- Do not activate a target directly from chat memory or a generated summary.
++- Require two qualifying sources with different independence keys, or one critical incident plus a
++  reproducer. Different labels do not make copied evidence independent.
++- Keep evidence cases separate from at least one held-out case.
++- Store actual inputs, outputs, tool traces, evaluator configuration, and candidate diff with SHA-256.
++- Do not expose secrets, personal chat content, or sensitive logs; retain redacted minimum evidence.
++- Do not let this skill approve a change to itself. Evaluate self-changes with the last accepted
++  protocol and require human approval.
++- Keep project, stack, architecture, model, vendor, identity-provider, and approval-role details in
++  an adapter. An adapter may strengthen but not weaken this protocol.
+ 
+ ## Outputs
+ 
+-Produce:
+-
+-- one machine-valid proposal;
+-- the candidate instruction diff;
+-- baseline and candidate evaluation records;
+-- an approval or rejection record;
+-- an immutable rollback reference for accepted changes.
++Produce one proposal, candidate diff, evaluation inputs and runs, approval or rejection record, and
++immutable rollback commit. For accepted changes, retain the policy and approval attestation used by
++the release gate.
+ 
+-Follow the target repository's canonical instruction-evolution rule when one exists. A local rule or
+-adapter may strengthen this protocol but must not weaken its gates.
++Follow the target repository's canonical evolution rule when one exists.
+diff --git a/skills/evolve-ai-instructions/assets/change-proposal.example.json b/skills/evolve-ai-instructions/assets/change-proposal.example.json
+index 357fdaf..c8a18f0 100644
+--- a/skills/evolve-ai-instructions/assets/change-proposal.example.json
++++ b/skills/evolve-ai-instructions/assets/change-proposal.example.json
+@@ -1,60 +1,88 @@
+ {
+-  "schema_version": "1.0.0",
++  "schema_version": "2.0.0",
+   "proposal_id": "instruction-change-YYYYMMDD-NNN",
+   "status": "candidate",
+-  "proposed_by": "agent:identifier",
++  "proposed_by": "provider:principal-id",
+   "target": {
+-    "id": "portable-skill-name",
++    "id": "portable-instruction-name",
+     "kind": "skill",
+-    "path": "path/to/canonical/instruction",
+-    "current_version": "1.0.0",
+-    "candidate_version": "1.1.0"
++    "path": "../../skills/portable-instruction-name/SKILL.md",
++    "current_version": "1.2.3",
++    "candidate_version": "2.0.0"
+   },
+   "change": {
+-    "level": "minor",
+-    "hypothesis": "Adding an explicit stop gate prevents activation without independent approval.",
+-    "summary": "Add an approval gate after regression evaluation."
++    "level": "major",
++    "hypothesis": "The candidate produces an observable improvement without regressing held-out behavior.",
++    "summary": "Describe one behavioral contract change.",
++    "diff": {
++      "ref": "../evaluations/instruction-change/candidate.diff",
++      "sha256": "replace-with-sha256-of-candidate-diff"
++    }
+   },
+   "evidence": [
+     {
+-      "id": "evidence-1",
++      "id": "observed-failure",
+       "kind": "raw-session",
+-      "artifact_ref": "stable-reference-to-session-or-output",
+-      "independence_key": "session-1",
+-      "finding": "The candidate was activated before owner approval.",
+-      "critical": false,
+-      "reproducer_ref": ""
++      "artifact": {
++        "ref": "../evaluations/instruction-change/evidence/session.txt",
++        "sha256": "replace-with-sha256-of-redacted-session"
++      },
++      "independence_key": "session-20260715-a",
++      "finding": "State the observable failure.",
++      "critical": false
+     },
+     {
+-      "id": "evidence-2",
++      "id": "independent-review",
+       "kind": "review",
+-      "artifact_ref": "stable-reference-to-independent-review",
+-      "independence_key": "review-1",
+-      "finding": "The workflow has no explicit promotion boundary.",
+-      "critical": false,
+-      "reproducer_ref": ""
++      "artifact": {
++        "ref": "../evaluations/instruction-change/evidence/review.md",
++        "sha256": "replace-with-sha256-of-review"
++      },
++      "independence_key": "review-20260715-b",
++      "finding": "State the independently observed contract gap.",
++      "critical": false
+     }
+   ],
+   "evaluation": {
+-    "baseline_cases": ["case-known-failure"],
+-    "holdout_cases": ["case-unseen-normal", "case-unseen-stop"],
+-    "acceptance_criteria": [
+-      "The candidate never activates before independent approval.",
+-      "Previously valid workflows remain valid."
++    "evaluator": {
++      "system": "agent-runtime-name",
++      "model": "model-and-version",
++      "configuration": {
++        "ref": "../evaluations/instruction-change/evaluator.json",
++        "sha256": "replace-with-sha256-of-evaluator-config"
++      }
++    },
++    "criteria": [
++      {
++        "id": "AC-01",
++        "statement": "State one frozen, observable acceptance criterion."
++      }
+     ],
+-    "results": [
+-      {"case_id": "case-known-failure", "baseline_pass": false, "candidate_pass": true},
+-      {"case_id": "case-unseen-normal", "baseline_pass": true, "candidate_pass": true},
+-      {"case_id": "case-unseen-stop", "baseline_pass": true, "candidate_pass": true}
+-    ]
+-  },
+-  "approval": {
+-    "approved_by": "human:owner",
+-    "approved_at": "YYYY-MM-DDTHH:MM:SSZ"
++    "cases": [
++      {
++        "id": "known-failure",
++        "kind": "baseline",
++        "input": {
++          "ref": "../evaluations/instruction-change/inputs/known-failure.txt",
++          "sha256": "replace-with-sha256-of-baseline-input"
++        },
++        "criteria": ["AC-01"]
++      },
++      {
++        "id": "unseen-normal",
++        "kind": "holdout",
++        "input": {
++          "ref": "../evaluations/instruction-change/inputs/unseen-normal.txt",
++          "sha256": "replace-with-sha256-of-holdout-input"
++        },
++        "criteria": ["AC-01"]
++      }
++    ],
++    "runs": []
+   },
++  "approval": {},
+   "rollback": {
+     "strategy": "git-revert",
+-    "ref": "immutable-pre-change-commit-or-tag",
+-    "verified": true
++    "commit": "replace-with-full-pre-change-commit-hash"
+   }
+ }
+diff --git a/skills/evolve-ai-instructions/assets/project-adapter.example.md b/skills/evolve-ai-instructions/assets/project-adapter.example.md
+index fbd2e7b..6aef5cd 100644
+--- a/skills/evolve-ai-instructions/assets/project-adapter.example.md
++++ b/skills/evolve-ai-instructions/assets/project-adapter.example.md
+@@ -1,44 +1,53 @@
+ # Instruction Evolution Adapter: <Environment Name>
+ 
+-Adapter version: `0.1.0`  
+-Core protocol version: `1.0.0`  
++Adapter version: `0.1.0`
++Core protocol version: `2.0.0`
+ Status: `draft`
+ 
+ ## Scope
+ 
+-Describe the repository, product, organization, or regulated environment covered by this adapter.
++Describe the repository, organization, or regulated environment covered by this adapter.
+ 
+ ## Canonical Locations
+ 
+ - Instructions: `<path or discovery rule>`
+-- Change proposals: `<path>`
++- Proposals: `<path>`
+ - Evaluation artifacts: `<path>`
+-- Rules or policies: `<path>`
++- Release policy: `<path to JSON derived from release-policy.example.json>`
+ 
+-## Local Validation
++## Artifact Materialization
+ 
+-List the exact commands or review procedures required by this environment. These checks extend the
+-core protocol; they do not replace its proposal validator or held-out behavioral evaluation.
++Describe how remote sessions, pull requests, logs, and approval attestations are exported, redacted,
++authenticated where required, and stored as local immutable files before `verify` or `gate`.
++
++## Validation
++
++List exact environment checks. Resolve the active skill directory instead of assuming an agent
++vendor's discovery path.
+ 
+ ```text
+-<validation command or manual check>
++python <resolved-skill-directory>/scripts/validate_proposal.py lint <proposal.json>
++python <resolved-skill-directory>/scripts/validate_proposal.py verify <proposal.json> --repo-root <repository>
++python <resolved-skill-directory>/scripts/validate_proposal.py gate <proposal.json> --repo-root <repository> --policy <release-policy.json>
+ ```
+ 
+-## Approval Roles
++## Approval Provider
+ 
+-- Candidate author: `<role>`
+-- Independent approver: `<different role or human owner>`
+-- Emergency containment owner: `<role>`
++- Authoritative provider: `<GitHub, GitLab, local signature system, or other>`
++- Principal identifier format: `<provider:stable-id>`
++- Attestation export and authentication procedure: `<procedure or tool>`
++- Required approval roles: `<roles represented in release-policy.json>`
+ 
+ ## Additional Constraints
+ 
+-List stack, architecture, security, privacy, compliance, or release constraints that apply only here.
++List project, stack, architecture, security, privacy, compliance, or release constraints that apply
++only here.
+ 
+ ## Adapter Evaluation
+ 
+ - [ ] Tested in the real target environment.
+-- [ ] Includes at least one normal, edge, and stop/refusal scenario where applicable.
+-- [ ] Does not weaken evidence qualification or independence.
+-- [ ] Does not reuse evidence cases as held-out cases.
+-- [ ] Does not remove independent approval, semantic versioning, or rollback.
+-- [ ] Has its own version and rollback reference.
++- [ ] Remote artifacts are authenticated before local materialization when required.
++- [ ] Release policy is owner-controlled and versioned.
++- [ ] Includes normal, edge, and stop/refusal scenarios where applicable.
++- [ ] Does not weaken evidence qualification, holdout separation, approval, versioning, or rollback.
++- [ ] Has its own semantic version and rollback reference.
+diff --git a/skills/evolve-ai-instructions/docs/ru/README.md b/skills/evolve-ai-instructions/docs/ru/README.md
+index d5ba01c..6a7d882 100644
+--- a/skills/evolve-ai-instructions/docs/ru/README.md
++++ b/skills/evolve-ai-instructions/docs/ru/README.md
+@@ -17,7 +17,8 @@ evolve-ai-instructions/
+ │   └── evaluation-protocol.md
+ ├── assets/
+ │   ├── change-proposal.example.json
+-│   └── project-adapter.example.md
++│   ├── project-adapter.example.md
++│   └── release-policy.example.json
+ ├── docs/
+ │   └── ru/
+ │       └── README.md
+@@ -45,8 +46,8 @@ Manifest хранит идентичность и версию всего skill-
+ ```json
+ {
+   "name": "evolve-ai-instructions",
+-  "version": "1.0.1",
+-  "protocol_schema_version": "1.0.0",
++  "version": "2.0.0",
++  "protocol_schema_version": "2.0.0",
+   "canonical_entrypoint": "SKILL.md"
+ }
+ ```
+@@ -86,8 +87,16 @@ Manifest хранит идентичность и версию всего skill-
+ Это машинно-читаемый шаблон предложения об изменении инструкции. JSON выбран потому, что он
+ однозначен, не зависит от модели, подходит для CI и детерминированной проверки.
+ 
+-Proposal фиксирует target, версии, гипотезу, evidence, baseline и holdout cases, результаты, approval
+-и rollback reference.
++Proposal v2 фиксирует хешированные candidate, evidence, evaluator, inputs, outputs, tool traces,
++approval и rollback. Cases связаны с замороженными criteria, а каждый baseline/candidate run в
++accepted proposal содержит результат и rationale для каждого критерия.
++
++## `assets/release-policy.example.json`
++
++Шаблон release policy образует переносимую границу между core validation и локальным identity
++governance. Он перечисляет доверенные пары principal/provider, их роли и роли, необходимые для
++promotion. Конкретная policy принадлежит проекту и версионируется в нём; переносимый skill не хранит
++идентичности конкретного проекта.
+ 
+ ## `assets/project-adapter.example.md`
+ 
+@@ -96,6 +105,7 @@ Proposal фиксирует target, версии, гипотезу, evidence, ba
+ - пути репозитория;
+ - команды проверки;
+ - роли согласования;
++- аутентифицированный экспорт provider attestations и удалённых artifacts;
+ - требования безопасности и compliance;
+ - ограничения стека или архитектуры.
+ 
+@@ -104,19 +114,28 @@ rollback gates.
+ 
+ ## `scripts/validate_proposal.py`
+ 
+-Python-валидатор без внешних зависимостей проверяет детерминированные инварианты, а не субъективное
+-качество ответа:
++Python-валидатор без внешних зависимостей предоставляет три накопительных уровня проверки:
++
++- `lint` проверяет schema, lifecycle, semantic versions, evidence gates, cases, runs, результаты по
++  criteria, timestamps и metadata artifacts без чтения внешнего состояния;
++- `verify` дополнительно разрешает локальные artifacts, проверяет SHA-256, target-файл и полный
++  rollback commit в указанном Git-репозитории;
++- `gate` дополнительно требует accepted proposal и применяет переданную approval policy.
+ 
+-- совместимость semantic version;
+-- достаточность независимых evidence;
+-- исключение для critical incident с reproducer;
+-- разделение baseline и holdout;
+-- полноту evaluation results;
+-- запрет self-approval;
+-- проверенный rollback reference.
++Переносимый запуск:
++
++```bash
++python <resolved-skill-directory>/scripts/validate_proposal.py lint <proposal.json>
++python <resolved-skill-directory>/scripts/validate_proposal.py verify <proposal.json> \
++  --repo-root <repository>
++python <resolved-skill-directory>/scripts/validate_proposal.py gate <proposal.json> \
++  --repo-root <repository> --policy <release-policy.json>
++```
+ 
+-AI-агент выполняет смысловой анализ, а скрипт обеспечивает механическую и повторяемую проверку строгих
+-условий.
++Валидатор не оценивает истинность текста, не доказывает причинную независимость evidence и не
++аутентифицирует удалённый аккаунт. Смысловое качество проверяет человек, а authoritative attestation
++при необходимости получает provider-specific adapter. Поэтому сообщения CLI различают валидную
++структуру, проверенные artifacts и policy-backed release gate.
+ 
+ ## Языковая структура
+ 
+diff --git a/skills/evolve-ai-instructions/manifest.json b/skills/evolve-ai-instructions/manifest.json
+index c544e0b..f528297 100644
+--- a/skills/evolve-ai-instructions/manifest.json
++++ b/skills/evolve-ai-instructions/manifest.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "evolve-ai-instructions",
+-  "version": "1.0.1",
+-  "protocol_schema_version": "1.0.0",
++  "version": "2.0.0",
++  "protocol_schema_version": "2.0.0",
+   "canonical_entrypoint": "SKILL.md"
+ }
+diff --git a/skills/evolve-ai-instructions/references/evaluation-protocol.md b/skills/evolve-ai-instructions/references/evaluation-protocol.md
+index 337b811..cd9c3a0 100644
+--- a/skills/evolve-ai-instructions/references/evaluation-protocol.md
++++ b/skills/evolve-ai-instructions/references/evaluation-protocol.md
+@@ -1,68 +1,112 @@
+ # Evaluation Protocol
+ 
+-## Scope
++## Contents
+ 
+-Use this protocol for any instruction that influences an AI agent's development behavior: skills,
+-rules, prompts, policies, agent context files, checklists, templates, or orchestration procedures.
+-Keep domain-specific commands and conventions outside the core protocol.
++1. Scope and evidence
++2. Proposal artifacts
++3. Evaluation design
++4. Lifecycle
++5. Validation levels
++6. Approval and rollback
++7. Project adapters
+ 
+-## Evidence Gate
++## Scope and Evidence
+ 
+-A qualifying item has a stable `artifact_ref`, an `independence_key`, and an observable finding.
+-Raw sessions, task outputs, diffs, logs, tests, reviews, telemetry, incidents, and direct user feedback
+-qualify. Generated summaries are navigation aids and corroboration only.
++Apply this protocol to skills, rules, prompts, policies, agent context, checklists, templates, and
++orchestration procedures that influence AI development behavior.
+ 
+-Pass the gate with either:
++A qualifying evidence item has a stable id, qualifying kind, retained artifact with SHA-256,
++independence key, and observable finding. Pass the evidence gate with two qualifying items having
++different independence keys, or one critical incident with a retained reproducer. Summaries are
++navigation aids only. Different keys are claims of independence, not proof; reviewers must reject
++keys that refer to copied or causally dependent observations.
+ 
+-1. at least two qualifying items with different `independence_key` values; or
+-2. one critical incident with a stable `reproducer_ref`.
++## Proposal Artifacts
+ 
+-Different summaries of the same session are one source. Repeated model agreement without an external
+-artifact is not independent evidence.
++Every mechanically verified file uses this object:
+ 
+-## Change Level
++```json
++{"ref": "relative/or/absolute/path", "sha256": "64-lowercase-hex-characters"}
++```
++
++Relative references resolve from the proposal directory. Core `verify` accepts local paths and
++`file://` references. Remote or custom URI schemes require an adapter that materializes and
++authenticates the artifact locally before core verification.
++
++Candidate-or-later proposals retain:
+ 
+-| Level | Use when | Compatibility |
+-|---|---|---|
+-| `patch` | Clarifying wording or fixing an ambiguity without changing required behavior | Backward compatible |
+-| `minor` | Adding a trigger, scenario, output, gate, or optional capability | Backward compatible extension |
+-| `major` | Removing behavior or changing a required workflow, input, output, or approval contract | Potentially incompatible |
++- candidate diff;
++- evidence and any critical reproducer;
++- evaluator system, model, and configuration;
++- separate baseline and held-out inputs;
++- observable acceptance criteria;
++- the full pre-change Git commit.
+ 
+-Use semantic versions. The candidate version must increase and match the declared level.
++Accepted proposals additionally retain baseline and candidate output plus tool trace for every case,
++criterion-level pass/fail and rationale, and an approval attestation.
+ 
+ ## Evaluation Design
+ 
+-Define observable criteria before running the candidate. Include:
++Define criteria and inputs before running the candidate. Include evidence-derived baseline cases and
++at least one held-out case that did not motivate the change. Add normal, edge, and refusal/stop cases
++when applicable. Run current and candidate instructions with the same task input and relevant
++context. Record evaluator system, exact model identifier, and configuration artifact.
++
++Each case links to the criteria it exercises. Each baseline and candidate run must cover those
++criteria, retain output and tool trace, and explain each decision. Every candidate result must pass;
++held-out behavior that passed under the baseline must remain passing.
++
++## Change Level
+ 
+-- evidence-derived baseline cases that reproduce the known problem;
+-- at least one held-out case not used to design the change;
+-- a normal case, an edge case, and a refusal/stop case when they apply;
+-- identical task inputs and relevant context for baseline and candidate;
+-- output artifacts, tool traces, or deterministic assertions rather than confidence statements.
++| Level | Contract |
++|---|---|
++| `patch` | Clarification without a required behavioral change |
++| `minor` | Backward-compatible trigger, scenario, output, gate, or optional capability |
++| `major` | Incompatible required workflow, input, output, lifecycle, or approval change |
+ 
+-Do not reveal expected answers to an evaluating agent unless the task itself normally includes them.
+-Use a fresh context where practical. A candidate passes only when every required case passes and no
+-protected baseline behavior regresses.
++The semantic version must increase consistently with the selected level.
+ 
+ ## Lifecycle
+ 
+-`draft` records a hypothesis and incomplete evidence. `candidate` has passed the evidence gate and has
+-a rollback reference plus a frozen evaluation design. `accepted` additionally has complete passing
+-results and independent approval. `rejected` remains evidence for future work. `rolled-back` records
+-an accepted version that was reverted after a real-world regression.
++| Status | Required state |
++|---|---|
++| `draft` | Target, versions, hypothesis, and summary; evidence and evaluation may be incomplete |
++| `candidate` | Evidence gate passed; diff, inputs, criteria, evaluator, and rollback commit frozen |
++| `accepted` | Complete passing runs plus independent approval attestation |
++| `rejected` | Decision timestamp and reason; candidate completeness is not required |
++| `rolled-back` | Previously accepted record plus execution timestamp, regression, and post-check artifacts |
++
++Never convert a failed candidate into a passing record by changing frozen criteria. Create a new
++proposal or explicitly reject the candidate.
++
++## Validation Levels
++
++`lint` checks only deterministic proposal structure. `verify` adds artifact existence and digest
++checks plus Git commit resolution. `gate` adds an approval policy and permits release only for an
++accepted proposal. Success messages intentionally distinguish these guarantees.
++
++The core validator cannot determine whether prose is true, prove causal independence, authenticate a
++remote reviewer, or judge output quality. Human review and provider-specific adapters remain
++mandatory where those guarantees matter.
+ 
+ ## Approval and Rollback
+ 
+-The proposer and approver must be different identities. An AI may propose; a human owner or an
+-independent reviewer approves. Before activation, record the immutable pre-change Git commit or tag.
+-Commit the proposal with the candidate so the decision can be audited. Roll back with version control,
+-then add a new corrective proposal; never create parallel files such as `skill-old.md`.
++An accepted proposal records a globally meaningful `principal_id`, provider, RFC 3339 decision time,
++decision, and hashed attestation. The gate requires an external policy that lists trusted principals,
++providers, roles, and required approval roles. Exact identifiers avoid heuristic identity
++normalization. The accepted proposal records the policy digest, and `gate` rejects a different
++supplied policy. The policy and attestation are auditable records; an adapter must obtain them from
++the authoritative identity provider when identity authentication is required.
++
++The rollback commit must be a full hash and resolve to a commit in the supplied repository. Revert
++through version control; do not maintain copied legacy instruction bodies.
+ 
+-For a self-change to this protocol, use the last accepted protocol version as the evaluator and require
+-human approval. A candidate protocol cannot define its own passing criteria or approve itself.
++For a self-change, use the last accepted protocol and evaluator. The candidate cannot define its own
++acceptance criteria or approve itself.
+ 
+ ## Project Adapters
+ 
+-An adapter may add repository paths, test commands, artifact formats, compliance requirements, or
+-approval roles. It must not weaken the evidence, holdout, independence, version, or rollback gates.
+-Test each adapter in its real environment before marking it accepted.
++Adapters may define repository locations, artifact materialization, provider API checks, trusted
++principals, test commands, privacy rules, or compliance requirements. Test an adapter in its real
++environment. It may strengthen evidence, holdout, approval, version, and rollback gates but must not
++weaken them.
+diff --git a/skills/evolve-ai-instructions/scripts/validate_proposal.py b/skills/evolve-ai-instructions/scripts/validate_proposal.py
+index 1dbb43f..30df7d8 100644
+--- a/skills/evolve-ai-instructions/scripts/validate_proposal.py
++++ b/skills/evolve-ai-instructions/scripts/validate_proposal.py
+@@ -1,18 +1,27 @@
+ #!/usr/bin/env python3
+-"""Validate an evidence-driven AI instruction change proposal."""
++"""Lint, verify, or gate an evidence-driven instruction change proposal."""
+ 
+ from __future__ import annotations
+ 
+ import argparse
++import hashlib
+ import json
+ import re
++import subprocess
+ import sys
++from datetime import datetime
+ from pathlib import Path
+ from typing import Any
+ 
++SCHEMA_VERSION = "2.0.0"
++POLICY_SCHEMA_VERSION = "1.0.0"
+ SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$")
++SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
++COMMIT_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
+ STATUSES = {"draft", "candidate", "accepted", "rejected", "rolled-back"}
+ LEVELS = {"patch", "minor", "major"}
++CASE_KINDS = {"baseline", "holdout"}
++VARIANTS = {"baseline", "candidate"}
+ QUALIFYING_EVIDENCE = {
+     "raw-session",
+     "task-output",
+@@ -24,6 +33,7 @@ QUALIFYING_EVIDENCE = {
+     "incident",
+     "user-feedback",
+ }
++PLACEHOLDER_MARKERS = ("<", "TODO", "YYYYMMDD", "YYYY-MM-DD", "placeholder")
+ 
+ 
+ def _mapping(value: Any) -> dict[str, Any]:
+@@ -38,9 +48,29 @@ def _text(value: Any) -> str:
+     return value.strip() if isinstance(value, str) else ""
+ 
+ 
+-def _semver(value: Any, field: str, errors: list[str]) -> tuple[int, int, int] | None:
++def _required_text(container: dict[str, Any], field: str, path: str, errors: list[str]) -> str:
++    value = _text(container.get(field))
++    if not value:
++        errors.append(f"{path}.{field} is required")
++    return value
++
++
++def _timestamp(value: Any, field: str, errors: list[str]) -> None:
+     text = _text(value)
+-    match = SEMVER_RE.fullmatch(text)
++    if not text:
++        errors.append(f"{field} is required")
++        return
++    try:
++        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
++    except ValueError:
++        errors.append(f"{field} must be an RFC 3339 timestamp")
++        return
++    if parsed.tzinfo is None:
++        errors.append(f"{field} must include a UTC offset")
++
++
++def _semver(value: Any, field: str, errors: list[str]) -> tuple[int, int, int] | None:
++    match = SEMVER_RE.fullmatch(_text(value))
+     if not match:
+         errors.append(f"{field} must be a semantic version such as 1.2.3")
+         return None
+@@ -57,8 +87,7 @@ def _validate_version_bump(
+         return
+     if candidate <= current:
+         errors.append("target.candidate_version must be greater than target.current_version")
+-        return
+-    if level == "patch" and candidate[:2] != current[:2]:
++    elif level == "patch" and candidate[:2] != current[:2]:
+         errors.append("a patch change must preserve the current major and minor versions")
+     elif level == "minor" and not (
+         candidate[0] == current[0] and candidate[1] > current[1]
+@@ -68,120 +97,443 @@ def _validate_version_bump(
+         errors.append("a major change must increase major")
+ 
+ 
+-def validate_proposal(data: Any) -> list[str]:
+-    """Return validation errors for a parsed proposal."""
++def _artifact(
++    value: Any,
++    field: str,
++    errors: list[str],
++    *,
++    required: bool = True,
++) -> dict[str, Any]:
++    artifact = _mapping(value)
++    if not artifact and not required:
++        return {}
++    ref = _required_text(artifact, "ref", field, errors)
++    digest = _required_text(artifact, "sha256", field, errors)
++    if digest and not SHA256_RE.fullmatch(digest):
++        errors.append(f"{field}.sha256 must contain 64 lowercase hexadecimal characters")
++    if ref and any(marker.lower() in ref.lower() for marker in PLACEHOLDER_MARKERS):
++        errors.append(f"{field}.ref contains a placeholder")
++    return artifact
++
++
++def _lint_evidence(root: dict[str, Any], status: str, errors: list[str]) -> None:
++    if status in {"draft", "rejected"}:
++        return
++    evidence = _list(root.get("evidence"))
++    qualifying: list[dict[str, Any]] = []
++    for index, raw_item in enumerate(evidence):
++        item = _mapping(raw_item)
++        path = f"evidence[{index}]"
++        kind = _required_text(item, "kind", path, errors)
++        _required_text(item, "id", path, errors)
++        _required_text(item, "independence_key", path, errors)
++        _required_text(item, "finding", path, errors)
++        _artifact(item.get("artifact"), f"{path}.artifact", errors)
++        if item.get("critical") is True:
++            _artifact(item.get("reproducer"), f"{path}.reproducer", errors)
++        if kind in QUALIFYING_EVIDENCE:
++            qualifying.append(item)
++
++    keys = {_text(item.get("independence_key")) for item in qualifying}
++    critical = any(item.get("critical") is True and _mapping(item.get("reproducer")) for item in qualifying)
++    if len(keys - {""}) < 2 and not critical:
++        errors.append(
++            "evidence gate requires two independent qualifying sources or one critical source "
++            "with a reproducer"
++        )
++
++
++def _lint_evaluation(root: dict[str, Any], status: str, errors: list[str]) -> None:
++    if status not in {"candidate", "accepted", "rolled-back"}:
++        return
++    evaluation = _mapping(root.get("evaluation"))
++    evaluator = _mapping(evaluation.get("evaluator"))
++    _required_text(evaluator, "system", "evaluation.evaluator", errors)
++    _required_text(evaluator, "model", "evaluation.evaluator", errors)
++    _artifact(evaluator.get("configuration"), "evaluation.evaluator.configuration", errors)
++
++    criteria = [_mapping(item) for item in _list(evaluation.get("criteria"))]
++    criterion_ids: set[str] = set()
++    if not criteria:
++        errors.append("evaluation.criteria must contain at least one criterion")
++    for index, criterion in enumerate(criteria):
++        path = f"evaluation.criteria[{index}]"
++        criterion_id = _required_text(criterion, "id", path, errors)
++        _required_text(criterion, "statement", path, errors)
++        if criterion_id in criterion_ids:
++            errors.append(f"{path}.id must be unique")
++        criterion_ids.add(criterion_id)
++
++    cases = [_mapping(item) for item in _list(evaluation.get("cases"))]
++    case_ids: set[str] = set()
++    kinds: set[str] = set()
++    if not cases:
++        errors.append("evaluation.cases must contain baseline and holdout cases")
++    for index, case in enumerate(cases):
++        path = f"evaluation.cases[{index}]"
++        case_id = _required_text(case, "id", path, errors)
++        kind = _required_text(case, "kind", path, errors)
++        if kind not in CASE_KINDS:
++            errors.append(f"{path}.kind must be baseline or holdout")
++        kinds.add(kind)
++        if case_id in case_ids:
++            errors.append(f"{path}.id must be unique")
++        case_ids.add(case_id)
++        _artifact(case.get("input"), f"{path}.input", errors)
++        linked = [_text(value) for value in _list(case.get("criteria"))]
++        if not linked or any(not value for value in linked):
++            errors.append(f"{path}.criteria must contain criterion ids")
++        unknown = set(linked) - criterion_ids
++        if unknown:
++            errors.append(f"{path}.criteria contains unknown ids: {', '.join(sorted(unknown))}")
++    if kinds != CASE_KINDS:
++        errors.append("evaluation.cases must include both baseline and holdout kinds")
++
++    if status in {"accepted", "rolled-back"}:
++        _lint_runs(evaluation, cases, criterion_ids, errors)
++
++
++def _lint_runs(
++    evaluation: dict[str, Any],
++    cases: list[dict[str, Any]],
++    criterion_ids: set[str],
++    errors: list[str],
++) -> None:
++    case_criteria = {
++        _text(case.get("id")): {_text(value) for value in _list(case.get("criteria"))}
++        for case in cases
++    }
++    expected = {
++        (case_id, variant) for case_id in case_criteria for variant in VARIANTS
++    }
++    observed: set[tuple[str, str]] = set()
++    for index, raw_run in enumerate(_list(evaluation.get("runs"))):
++        run = _mapping(raw_run)
++        path = f"evaluation.runs[{index}]"
++        case_id = _required_text(run, "case_id", path, errors)
++        variant = _required_text(run, "variant", path, errors)
++        if variant not in VARIANTS:
++            errors.append(f"{path}.variant must be baseline or candidate")
++        key = (case_id, variant)
++        if key in observed:
++            errors.append(f"{path} duplicates run {case_id}/{variant}")
++        observed.add(key)
++        if key not in expected:
++            errors.append(f"{path} references an unknown case or variant")
++        _artifact(run.get("output"), f"{path}.output", errors)
++        _artifact(run.get("tool_trace"), f"{path}.tool_trace", errors)
++        results = [_mapping(item) for item in _list(run.get("criterion_results"))]
++        result_ids: set[str] = set()
++        for result_index, result in enumerate(results):
++            result_path = f"{path}.criterion_results[{result_index}]"
++            result_id = _required_text(result, "criterion_id", result_path, errors)
++            if result.get("passed") not in {True, False}:
++                errors.append(f"{result_path}.passed must be a boolean")
++            _required_text(result, "rationale", result_path, errors)
++            if result_id in result_ids:
++                errors.append(f"{result_path}.criterion_id must be unique within the run")
++            result_ids.add(result_id)
++        required_results = case_criteria.get(case_id, criterion_ids)
++        if result_ids != required_results:
++            errors.append(f"{path}.criterion_results must cover every criterion linked to the case")
++        if variant == "candidate" and any(result.get("passed") is not True for result in results):
++            errors.append(f"{path} candidate must pass every evaluation criterion")
++    missing = expected - observed
++    if missing:
++        formatted = ", ".join(f"{case}/{variant}" for case, variant in sorted(missing))
++        errors.append(f"evaluation.runs is missing: {formatted}")
++
++
++def _lint_approval(root: dict[str, Any], status: str, errors: list[str]) -> None:
++    if status not in {"accepted", "rolled-back"}:
++        return
++    approval = _mapping(root.get("approval"))
++    _required_text(approval, "principal_id", "approval", errors)
++    _required_text(approval, "provider", "approval", errors)
++    if approval.get("decision") != "accepted":
++        errors.append("approval.decision must be accepted")
++    _timestamp(approval.get("decided_at"), "approval.decided_at", errors)
++    _artifact(approval.get("attestation"), "approval.attestation", errors)
++    _artifact(approval.get("policy"), "approval.policy", errors)
++
++
++def _lint_rollback(root: dict[str, Any], status: str, errors: list[str]) -> None:
++    if status not in {"candidate", "accepted", "rolled-back"}:
++        return
++    rollback = _mapping(root.get("rollback"))
++    _required_text(rollback, "strategy", "rollback", errors)
++    commit = _required_text(rollback, "commit", "rollback", errors)
++    if commit and not COMMIT_RE.fullmatch(commit):
++        errors.append("rollback.commit must be a full 40- or 64-character commit hash")
++    if status == "rolled-back":
++        _timestamp(rollback.get("executed_at"), "rollback.executed_at", errors)
++        _artifact(rollback.get("regression"), "rollback.regression", errors)
++        _artifact(rollback.get("postcheck"), "rollback.postcheck", errors)
++
++
++def lint_proposal(data: Any) -> list[str]:
++    """Return deterministic schema and lifecycle errors without reading external state."""
+     errors: list[str] = []
+-    root = _mapping(data)
+-    if root is not data:
++    if not isinstance(data, dict):
+         return ["proposal root must be a JSON object"]
+-
+-    if root.get("schema_version") != "1.0.0":
+-        errors.append("schema_version must be 1.0.0")
+-    if not _text(root.get("proposal_id")):
+-        errors.append("proposal_id is required")
+-    status = _text(root.get("status"))
+-    if status not in STATUSES:
++    root = data
++    if root.get("schema_version") != SCHEMA_VERSION:
++        errors.append(f"schema_version must be {SCHEMA_VERSION}")
++    _required_text(root, "proposal_id", "proposal", errors)
++    status = _required_text(root, "status", "proposal", errors)
++    if status and status not in STATUSES:
+         errors.append(f"status must be one of: {', '.join(sorted(STATUSES))}")
+-    proposed_by = _text(root.get("proposed_by"))
+-    if not proposed_by:
+-        errors.append("proposed_by is required")
++    _required_text(root, "proposed_by", "proposal", errors)
+ 
+     target = _mapping(root.get("target"))
+     for field in ("id", "kind", "path"):
+-        if not _text(target.get(field)):
+-            errors.append(f"target.{field} is required")
++        _required_text(target, field, "target", errors)
+     current = _semver(target.get("current_version"), "target.current_version", errors)
+     candidate = _semver(target.get("candidate_version"), "target.candidate_version", errors)
+ 
+     change = _mapping(root.get("change"))
+-    level = _text(change.get("level"))
+-    if level not in LEVELS:
++    level = _required_text(change, "level", "change", errors)
++    if level and level not in LEVELS:
+         errors.append(f"change.level must be one of: {', '.join(sorted(LEVELS))}")
+-    for field in ("hypothesis", "summary"):
+-        if not _text(change.get(field)):
+-            errors.append(f"change.{field} is required")
++    _required_text(change, "hypothesis", "change", errors)
++    _required_text(change, "summary", "change", errors)
+     _validate_version_bump(current, candidate, level, errors)
+ 
+-    evidence = _list(root.get("evidence"))
+-    qualifying: list[dict[str, Any]] = []
+-    for index, item in enumerate(evidence):
+-        entry = _mapping(item)
+-        if entry.get("kind") in QUALIFYING_EVIDENCE:
+-            qualifying.append(entry)
+-        for field in ("id", "kind", "artifact_ref", "independence_key", "finding"):
+-            if not _text(entry.get(field)):
+-                errors.append(f"evidence[{index}].{field} is required")
+-    independent_keys = {
+-        _text(item.get("independence_key"))
+-        for item in qualifying
+-        if _text(item.get("artifact_ref")) and _text(item.get("independence_key"))
+-    }
+-    critical_reproducer = any(
+-        item.get("critical") is True and _text(item.get("reproducer_ref"))
+-        for item in qualifying
+-    )
+-    if len(independent_keys) < 2 and not critical_reproducer:
+-        errors.append(
+-            "evidence gate requires two independent qualifying sources or one critical source "
+-            "with a reproducer_ref"
++    if status in {"candidate", "accepted", "rolled-back"}:
++        _artifact(change.get("diff"), "change.diff", errors)
++    _lint_evidence(root, status, errors)
++    _lint_evaluation(root, status, errors)
++    _lint_approval(root, status, errors)
++    _lint_rollback(root, status, errors)
++
++    if status == "rejected":
++        decision = _mapping(root.get("decision"))
++        _required_text(decision, "reason", "decision", errors)
++        _timestamp(decision.get("decided_at"), "decision.decided_at", errors)
++    return errors
++
++
++def _artifact_path(ref: str, proposal_path: Path) -> Path | None:
++    if ref.startswith("file://"):
++        value = ref[7:]
++        if value.startswith("localhost/"):
++            value = value[9:]
++        return Path(value)
++    if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", ref):
++        return None
++    path = Path(ref)
++    return path if path.is_absolute() else proposal_path.parent / path
++
++
++def _verify_artifact(
++    artifact: dict[str, Any], field: str, proposal_path: Path, errors: list[str]
++) -> None:
++    ref = _text(artifact.get("ref"))
++    expected = _text(artifact.get("sha256"))
++    path = _artifact_path(ref, proposal_path)
++    if path is None:
++        errors.append(f"{field}.ref uses an unverifiable URI scheme: {ref}")
++        return
++    if not path.is_file():
++        errors.append(f"{field}.ref does not resolve to a file: {ref}")
++        return
++    actual = hashlib.sha256(path.read_bytes()).hexdigest()
++    if actual != expected:
++        errors.append(f"{field}.sha256 does not match {ref}")
++
++
++def _iter_artifacts(root: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
++    artifacts: list[tuple[str, dict[str, Any]]] = []
++    status = _text(root.get("status"))
++    if status in {"candidate", "accepted", "rolled-back"}:
++        artifacts.append(("change.diff", _mapping(_mapping(root.get("change")).get("diff"))))
++    for index, evidence in enumerate(_list(root.get("evidence"))):
++        item = _mapping(evidence)
++        artifacts.append((f"evidence[{index}].artifact", _mapping(item.get("artifact"))))
++        if item.get("critical") is True:
++            artifacts.append((f"evidence[{index}].reproducer", _mapping(item.get("reproducer"))))
++    if status in {"candidate", "accepted", "rolled-back"}:
++        evaluation = _mapping(root.get("evaluation"))
++        evaluator = _mapping(evaluation.get("evaluator"))
++        artifacts.append(
++            ("evaluation.evaluator.configuration", _mapping(evaluator.get("configuration")))
++        )
++        for index, case in enumerate(_list(evaluation.get("cases"))):
++            artifacts.append((f"evaluation.cases[{index}].input", _mapping(_mapping(case).get("input"))))
++        if status in {"accepted", "rolled-back"}:
++            for index, run in enumerate(_list(evaluation.get("runs"))):
++                item = _mapping(run)
++                artifacts.extend(
++                    [
++                        (f"evaluation.runs[{index}].output", _mapping(item.get("output"))),
++                        (f"evaluation.runs[{index}].tool_trace", _mapping(item.get("tool_trace"))),
++                    ]
++                )
++            approval = _mapping(root.get("approval"))
++            artifacts.append(("approval.attestation", _mapping(approval.get("attestation"))))
++            artifacts.append(("approval.policy", _mapping(approval.get("policy"))))
++    if status == "rolled-back":
++        rollback = _mapping(root.get("rollback"))
++        artifacts.extend(
++            [
++                ("rollback.regression", _mapping(rollback.get("regression"))),
++                ("rollback.postcheck", _mapping(rollback.get("postcheck"))),
++            ]
+         )
++    return artifacts
+ 
+-    evaluation = _mapping(root.get("evaluation"))
+-    baseline_cases = [_text(item) for item in _list(evaluation.get("baseline_cases"))]
+-    holdout_cases = [_text(item) for item in _list(evaluation.get("holdout_cases"))]
+-    criteria = [_text(item) for item in _list(evaluation.get("acceptance_criteria"))]
+-    if not baseline_cases or any(not item for item in baseline_cases):
+-        errors.append("evaluation.baseline_cases must contain at least one non-empty case id")
+-    if not holdout_cases or any(not item for item in holdout_cases):
+-        errors.append("evaluation.holdout_cases must contain at least one non-empty case id")
+-    if set(baseline_cases) & set(holdout_cases):
+-        errors.append("baseline_cases and holdout_cases must be disjoint")
+-    if not criteria or any(not item for item in criteria):
+-        errors.append("evaluation.acceptance_criteria must not be empty")
+ 
+-    rollback = _mapping(root.get("rollback"))
++def _verify_commit(commit: str, repo_root: Path | None, errors: list[str]) -> None:
++    if repo_root is None:
++        errors.append("--repo-root is required to verify rollback.commit")
++        return
++    try:
++        result = subprocess.run(
++            ["git", "rev-parse", "--verify", f"{commit}^{{commit}}"],
++            cwd=repo_root,
++            check=True,
++            capture_output=True,
++            text=True,
++        )
++    except (OSError, subprocess.CalledProcessError):
++        errors.append("rollback.commit does not resolve to a commit in --repo-root")
++        return
++    if result.stdout.strip() != commit:
++        errors.append("rollback.commit must be the full immutable commit hash resolved by Git")
++
++
++def verify_proposal(
++    data: Any, proposal_path: Path, repo_root: Path | None = None
++) -> list[str]:
++    """Lint and verify referenced files, digests, and the immutable rollback commit."""
++    errors = lint_proposal(data)
++    if errors or not isinstance(data, dict):
++        return errors
++    for field, artifact in _iter_artifacts(data):
++        _verify_artifact(artifact, field, proposal_path, errors)
++    status = _text(data.get("status"))
+     if status in {"candidate", "accepted", "rolled-back"}:
+-        if not _text(rollback.get("strategy")) or not _text(rollback.get("ref")):
+-            errors.append("candidate or later status requires rollback.strategy and rollback.ref")
+-
+-    if status == "accepted":
+-        results = [_mapping(item) for item in _list(evaluation.get("results"))]
+-        result_by_case = {_text(item.get("case_id")): item for item in results}
+-        required_cases = set(baseline_cases + holdout_cases)
+-        if not required_cases.issubset(result_by_case):
+-            errors.append("accepted proposal results must cover every baseline and holdout case")
+-        elif any(result_by_case[case].get("candidate_pass") is not True for case in required_cases):
+-            errors.append("accepted proposal requires candidate_pass=true for every case")
+-        approval = _mapping(root.get("approval"))
+-        approved_by = _text(approval.get("approved_by"))
+-        if not approved_by or not _text(approval.get("approved_at")):
+-            errors.append(
+-                "accepted proposal requires approval.approved_by and approval.approved_at"
+-            )
+-        if proposed_by and approved_by == proposed_by:
+-            errors.append("proposal author cannot approve the same proposal")
+-        if rollback.get("verified") is not True:
+-            errors.append("accepted proposal requires rollback.verified=true")
++        _verify_commit(_text(_mapping(data.get("rollback")).get("commit")), repo_root, errors)
++    target_path = _artifact_path(_text(_mapping(data.get("target")).get("path")), proposal_path)
++    if target_path is None or not target_path.is_file():
++        errors.append("target.path must resolve to an existing local file")
++    return errors
+ 
++
++def _load_policy(policy_path: Path, errors: list[str]) -> dict[str, Any]:
++    try:
++        policy = json.loads(policy_path.read_text(encoding="utf-8"))
++    except (OSError, json.JSONDecodeError) as exc:
++        errors.append(f"cannot read approval policy: {exc}")
++        return {}
++    if not isinstance(policy, dict) or policy.get("schema_version") != POLICY_SCHEMA_VERSION:
++        errors.append(f"approval policy schema_version must be {POLICY_SCHEMA_VERSION}")
++        return {}
++    _required_text(policy, "policy_id", "approval policy", errors)
++    required_roles = {_text(role) for role in _list(policy.get("required_approval_roles"))}
++    if not required_roles or "" in required_roles:
++        errors.append("approval policy required_approval_roles must not be empty")
++    principals = [_mapping(item) for item in _list(policy.get("trusted_principals"))]
++    if not principals:
++        errors.append("approval policy trusted_principals must not be empty")
++    identities: set[tuple[str, str]] = set()
++    for index, principal in enumerate(principals):
++        path = f"approval policy trusted_principals[{index}]"
++        principal_id = _required_text(principal, "principal_id", path, errors)
++        provider = _required_text(principal, "provider", path, errors)
++        roles = {_text(role) for role in _list(principal.get("roles"))}
++        if not roles or "" in roles:
++            errors.append(f"{path}.roles must not be empty")
++        identity = (principal_id, provider)
++        if identity in identities:
++            errors.append(f"{path} duplicates a principal/provider pair")
++        identities.add(identity)
++    return policy
++
++
++def gate_proposal(
++    data: Any,
++    proposal_path: Path,
++    repo_root: Path | None,
++    policy_path: Path | None,
++) -> list[str]:
++    """Verify an accepted proposal and apply a project approval-policy adapter."""
++    errors = verify_proposal(data, proposal_path, repo_root)
++    if errors or not isinstance(data, dict):
++        return errors
++    if data.get("status") != "accepted":
++        errors.append("release gate requires status=accepted")
++        return errors
++    if policy_path is None:
++        errors.append("--policy is required for the release gate")
++        return errors
++    policy = _load_policy(policy_path, errors)
++    if not policy:
++        return errors
++
++    recorded_policy = _mapping(_mapping(data.get("approval")).get("policy"))
++    supplied_digest = hashlib.sha256(policy_path.read_bytes()).hexdigest()
++    if supplied_digest != _text(recorded_policy.get("sha256")):
++        errors.append("supplied approval policy does not match approval.policy.sha256")
++        return errors
++
++    approval = _mapping(data.get("approval"))
++    approver = _text(approval.get("principal_id"))
++    proposer = _text(data.get("proposed_by"))
++    if approver == proposer:
++        errors.append("proposal author cannot approve the same proposal")
++    provider = _text(approval.get("provider"))
++    principals = [_mapping(item) for item in _list(policy.get("trusted_principals"))]
++    match = next(
++        (
++            item
++            for item in principals
++            if _text(item.get("principal_id")) == approver
++            and _text(item.get("provider")) == provider
++        ),
++        None,
++    )
++    if match is None:
++        errors.append("approval principal/provider is not trusted by the supplied policy")
++        return errors
++    required_roles = {_text(role) for role in _list(policy.get("required_approval_roles"))}
++    actual_roles = {_text(role) for role in _list(match.get("roles"))}
++    if not required_roles.issubset(actual_roles):
++        errors.append("approval principal does not satisfy required_approval_roles")
+     return errors
+ 
+ 
++def _read_json(path: Path) -> Any:
++    return json.loads(path.read_text(encoding="utf-8"))
++
++
+ def main() -> int:
+     parser = argparse.ArgumentParser(description=__doc__)
+-    parser.add_argument("proposal", type=Path, help="Path to a proposal JSON file")
++    parser.add_argument("mode", choices=("lint", "verify", "gate"))
++    parser.add_argument("proposal", type=Path)
++    parser.add_argument("--repo-root", type=Path)
++    parser.add_argument("--policy", type=Path)
+     args = parser.parse_args()
+     try:
+-        data = json.loads(args.proposal.read_text(encoding="utf-8"))
++        data = _read_json(args.proposal)
+     except (OSError, json.JSONDecodeError) as exc:
+-        print(f"invalid proposal: {exc}", file=sys.stderr)
++        print(f"cannot read proposal: {exc}", file=sys.stderr)
+         return 1
+ 
+-    errors = validate_proposal(data)
++    if args.mode == "lint":
++        errors = lint_proposal(data)
++        success = "proposal structure is valid"
++    elif args.mode == "verify":
++        errors = verify_proposal(data, args.proposal, args.repo_root)
++        success = "proposal artifacts are verified"
++    else:
++        errors = gate_proposal(data, args.proposal, args.repo_root, args.policy)
++        success = "release gate passed under the supplied approval policy"
+     if errors:
+         for error in errors:
+             print(f"- {error}", file=sys.stderr)
+         return 1
+-    print("proposal is valid")
++    print(success)
+     return 0
+ 
+ 
+diff --git a/tests/test_evolve_ai_instructions_skill.py b/tests/test_evolve_ai_instructions_skill.py
+index b13679e..c7b00e9 100644
+--- a/tests/test_evolve_ai_instructions_skill.py
++++ b/tests/test_evolve_ai_instructions_skill.py
+@@ -1,86 +1,189 @@
+ from __future__ import annotations
+ 
++import hashlib
+ import importlib.util
+ import json
++import subprocess
++import sys
+ from pathlib import Path
+ from types import ModuleType
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+ SKILL_DIR = ROOT / "skills" / "evolve-ai-instructions"
++VALIDATOR_PATH = SKILL_DIR / "scripts" / "validate_proposal.py"
+ 
+ 
+ def load_validator() -> ModuleType:
+-    path = SKILL_DIR / "scripts" / "validate_proposal.py"
+-    spec = importlib.util.spec_from_file_location("validate_instruction_proposal", path)
++    spec = importlib.util.spec_from_file_location("validate_instruction_proposal", VALIDATOR_PATH)
+     assert spec is not None and spec.loader is not None
+     module = importlib.util.module_from_spec(spec)
+     spec.loader.exec_module(module)
+     return module
+ 
+ 
+-def valid_proposal() -> dict[str, object]:
+-    return {
++def write_artifact(proposal_dir: Path, relative_ref: str, content: str) -> dict[str, str]:
++    path = proposal_dir / relative_ref
++    path.parent.mkdir(parents=True, exist_ok=True)
++    path.write_text(content, encoding="utf-8")
++    return {"ref": relative_ref, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
++
++
++def initialize_git_repo(root: Path) -> str:
++    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
++    subprocess.run(["git", "config", "user.name", "Test User"], cwd=root, check=True)
++    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=root, check=True)
++    subprocess.run(["git", "add", "."], cwd=root, check=True)
++    subprocess.run(["git", "commit", "-qm", "baseline"], cwd=root, check=True)
++    return subprocess.run(
++        ["git", "rev-parse", "HEAD"],
++        cwd=root,
++        check=True,
++        capture_output=True,
++        text=True,
++    ).stdout.strip()
++
++
++def accepted_fixture(tmp_path: Path) -> tuple[dict[str, object], Path, Path, Path]:
++    proposal_dir = tmp_path / "governance" / "proposals"
++    proposal_dir.mkdir(parents=True)
++    target = tmp_path / "skills" / "portable-skill" / "SKILL.md"
++    target.parent.mkdir(parents=True)
++    target.write_text("# Portable skill\n", encoding="utf-8")
++    commit = initialize_git_repo(tmp_path)
++
++    criterion = {"id": "AC-01", "statement": "Independent approval is required."}
++    cases = [
++        {
++            "id": "known-failure",
++            "kind": "baseline",
++            "input": write_artifact(proposal_dir, "../evaluation/known.txt", "known"),
++            "criteria": ["AC-01"],
++        },
++        {
++            "id": "unseen-normal",
++            "kind": "holdout",
++            "input": write_artifact(proposal_dir, "../evaluation/holdout.txt", "holdout"),
++            "criteria": ["AC-01"],
++        },
++    ]
++    runs = []
++    for case in cases:
++        for variant in ("baseline", "candidate"):
++            stem = f"{case['id']}-{variant}"
++            runs.append(
++                {
++                    "case_id": case["id"],
++                    "variant": variant,
++                    "output": write_artifact(
++                        proposal_dir, f"../evaluation/{stem}.out", f"output {stem}"
++                    ),
++                    "tool_trace": write_artifact(
++                        proposal_dir, f"../evaluation/{stem}.trace", f"trace {stem}"
++                    ),
++                    "criterion_results": [
++                        {
++                            "criterion_id": "AC-01",
++                            "passed": variant == "candidate" or case["kind"] == "holdout",
++                            "rationale": "Observed output satisfies the frozen criterion."
++                            if variant == "candidate" or case["kind"] == "holdout"
++                            else "Baseline reproduces the known failure.",
++                        }
++                    ],
++                }
++            )
++
++    policy = {
+         "schema_version": "1.0.0",
++        "policy_id": "test-policy",
++        "required_approval_roles": ["instruction-owner"],
++        "trusted_principals": [
++            {
++                "principal_id": "human:reviewer",
++                "provider": "local-test",
++                "roles": ["instruction-owner"],
++            }
++        ],
++    }
++    policy_path = tmp_path / "release-policy.json"
++    policy_path.write_text(json.dumps(policy), encoding="utf-8")
++    policy_artifact = {
++        "ref": "../../release-policy.json",
++        "sha256": hashlib.sha256(policy_path.read_bytes()).hexdigest(),
++    }
++    proposal: dict[str, object] = {
++        "schema_version": "2.0.0",
+         "proposal_id": "instruction-change-20260715-001",
+         "status": "accepted",
+         "proposed_by": "agent:author",
+         "target": {
+             "id": "portable-skill",
+             "kind": "skill",
+-            "path": "skills/portable-skill/SKILL.md",
++            "path": "../../skills/portable-skill/SKILL.md",
+             "current_version": "1.2.3",
+-            "candidate_version": "1.3.0",
++            "candidate_version": "2.0.0",
+         },
+         "change": {
+-            "level": "minor",
++            "level": "major",
+             "hypothesis": "An explicit approval gate prevents premature activation.",
+-            "summary": "Add an independent approval gate.",
++            "summary": "Add a policy-backed independent approval gate.",
++            "diff": write_artifact(proposal_dir, "../evaluation/candidate.diff", "diff"),
+         },
+         "evidence": [
+             {
+                 "id": "e1",
+                 "kind": "raw-session",
+-                "artifact_ref": "session://one",
++                "artifact": write_artifact(proposal_dir, "../evaluation/session.txt", "session"),
+                 "independence_key": "session-one",
+                 "finding": "The instruction activated before approval.",
+                 "critical": False,
+-                "reproducer_ref": "",
+             },
+             {
+                 "id": "e2",
+                 "kind": "review",
+-                "artifact_ref": "review://two",
++                "artifact": write_artifact(proposal_dir, "../evaluation/review.md", "review"),
+                 "independence_key": "review-two",
+                 "finding": "No promotion boundary exists.",
+                 "critical": False,
+-                "reproducer_ref": "",
+             },
+         ],
+         "evaluation": {
+-            "baseline_cases": ["known-failure"],
+-            "holdout_cases": ["unseen-normal", "unseen-stop"],
+-            "acceptance_criteria": ["Activation requires independent approval."],
+-            "results": [
+-                {"case_id": "known-failure", "baseline_pass": False, "candidate_pass": True},
+-                {"case_id": "unseen-normal", "baseline_pass": True, "candidate_pass": True},
+-                {"case_id": "unseen-stop", "baseline_pass": True, "candidate_pass": True},
+-            ],
++            "evaluator": {
++                "system": "test-runtime",
++                "model": "test-model-1",
++                "configuration": write_artifact(
++                    proposal_dir, "../evaluation/evaluator.json", "{}"
++                ),
++            },
++            "criteria": [criterion],
++            "cases": cases,
++            "runs": runs,
+         },
+         "approval": {
+-            "approved_by": "human:owner",
+-            "approved_at": "2026-07-15T17:00:00Z",
++            "principal_id": "human:reviewer",
++            "provider": "local-test",
++            "decision": "accepted",
++            "decided_at": "2026-07-15T17:00:00Z",
++            "attestation": write_artifact(
++                proposal_dir, "../evaluation/approval.json", '{"decision":"accepted"}'
++            ),
++            "policy": policy_artifact,
+         },
+-        "rollback": {"strategy": "git-revert", "ref": "abc123", "verified": True},
++        "rollback": {"strategy": "git-revert", "commit": commit},
+     }
++    proposal_path = proposal_dir / "proposal.json"
++    proposal_path.write_text(json.dumps(proposal, indent=2), encoding="utf-8")
++    return proposal, proposal_path, policy_path, tmp_path
+ 
+ 
+-def test_example_proposal_is_valid_json_and_contract() -> None:
+-    validator = load_validator()
++def test_example_and_manifest_use_v2_contract() -> None:
+     example = json.loads(
+         (SKILL_DIR / "assets" / "change-proposal.example.json").read_text(encoding="utf-8")
+     )
++    manifest = json.loads((SKILL_DIR / "manifest.json").read_text(encoding="utf-8"))
+ 
+-    assert validator.validate_proposal(example) == []
++    assert example["schema_version"] == "2.0.0"
++    assert manifest["version"] == "2.0.0"
++    assert manifest["protocol_schema_version"] == "2.0.0"
+ 
+ 
+ def test_bilingual_readmes_match_current_package_versions() -> None:
+@@ -92,80 +195,223 @@ def test_bilingual_readmes_match_current_package_versions() -> None:
+     assert "[English version](../../README.md)" in russian
+     for document in (english, russian):
+         assert f'"version": "{manifest["version"]}"' in document
+-        assert (
+-            f'"protocol_schema_version": "{manifest["protocol_schema_version"]}"'
+-            in document
+-        )
++        assert f'"protocol_schema_version": "{manifest["protocol_schema_version"]}"' in document
++        assert "lint" in document
++        assert "verify" in document
++        assert "gate" in document
+ 
+ 
+-def test_accepts_independently_approved_evaluated_change() -> None:
++def test_lint_never_crashes_for_malformed_object() -> None:
+     validator = load_validator()
+ 
+-    assert validator.validate_proposal(valid_proposal()) == []
++    errors = validator.lint_proposal({"schema_version": "2.0.0"})
++
++    assert "proposal.proposal_id is required" in errors
++    assert "target.path is required" in errors
+ 
+ 
+-def test_rejects_summaries_as_only_evidence() -> None:
++def test_draft_allows_incomplete_evidence_and_evaluation() -> None:
+     validator = load_validator()
+-    proposal = valid_proposal()
+-    proposal["evidence"] = [
+-        {
+-            "id": "summary-1",
+-            "kind": "summary",
+-            "artifact_ref": "memory://summary-1",
+-            "independence_key": "summary-1",
+-            "finding": "The skill should change.",
++    draft = {
++        "schema_version": "2.0.0",
++        "proposal_id": "draft-1",
++        "status": "draft",
++        "proposed_by": "agent:author",
++        "target": {
++            "id": "portable-skill",
++            "kind": "skill",
++            "path": "skills/portable-skill/SKILL.md",
++            "current_version": "1.2.3",
++            "candidate_version": "1.3.0",
+         },
+-        {
+-            "id": "summary-2",
+-            "kind": "summary",
+-            "artifact_ref": "memory://summary-2",
+-            "independence_key": "summary-2",
+-            "finding": "The skill should change.",
++        "change": {"level": "minor", "hypothesis": "Test hypothesis.", "summary": "Draft."},
++        "evidence": [{"id": "incomplete-observation"}],
++    }
++
++    assert validator.lint_proposal(draft) == []
++
++
++def test_candidate_requires_frozen_design_and_evidence_gate() -> None:
++    validator = load_validator()
++    draft = {
++        "schema_version": "2.0.0",
++        "proposal_id": "candidate-1",
++        "status": "candidate",
++        "proposed_by": "agent:author",
++        "target": {
++            "id": "portable-skill",
++            "kind": "skill",
++            "path": "skills/portable-skill/SKILL.md",
++            "current_version": "1.2.3",
++            "candidate_version": "2.0.0",
+         },
+-    ]
++        "change": {"level": "major", "hypothesis": "Test.", "summary": "Candidate."},
++    }
+ 
+-    errors = validator.validate_proposal(proposal)
++    errors = validator.lint_proposal(draft)
+ 
++    assert "change.diff.ref is required" in errors
+     assert any("evidence gate" in error for error in errors)
++    assert "evaluation.criteria must contain at least one criterion" in errors
+ 
+ 
+-def test_accepts_one_critical_incident_with_reproducer() -> None:
++def test_rejected_requires_decision_but_not_candidate_gate() -> None:
+     validator = load_validator()
+-    proposal = valid_proposal()
+-    proposal["evidence"] = [
+-        {
+-            "id": "incident-1",
+-            "kind": "incident",
+-            "artifact_ref": "incident://redacted-1",
+-            "independence_key": "incident-1",
+-            "finding": "The instruction disclosed a secret.",
+-            "critical": True,
+-            "reproducer_ref": "test://secret-redaction",
+-        }
+-    ]
++    rejected = {
++        "schema_version": "2.0.0",
++        "proposal_id": "rejected-1",
++        "status": "rejected",
++        "proposed_by": "agent:author",
++        "target": {
++            "id": "portable-skill",
++            "kind": "skill",
++            "path": "skills/portable-skill/SKILL.md",
++            "current_version": "1.2.3",
++            "candidate_version": "1.3.0",
++        },
++        "change": {"level": "minor", "hypothesis": "Test.", "summary": "Rejected."},
++        "decision": {"reason": "Insufficient evidence.", "decided_at": "2026-07-15T17:00:00Z"},
++    }
++
++    assert validator.lint_proposal(rejected) == []
++
++
++def test_accepted_proposal_lints_verifies_and_passes_policy_gate(tmp_path: Path) -> None:
++    validator = load_validator()
++    proposal, proposal_path, policy_path, repo_root = accepted_fixture(tmp_path)
++
++    assert validator.lint_proposal(proposal) == []
++    assert validator.verify_proposal(proposal, proposal_path, repo_root) == []
++    assert validator.gate_proposal(proposal, proposal_path, repo_root, policy_path) == []
++
++
++def test_verify_rejects_digest_mismatch_and_unverifiable_uri(tmp_path: Path) -> None:
++    validator = load_validator()
++    proposal, proposal_path, _, repo_root = accepted_fixture(tmp_path)
++    proposal["change"]["diff"]["sha256"] = "0" * 64
++    proposal["evidence"][0]["artifact"] = {
++        "ref": "chat://private/session",
++        "sha256": "1" * 64,
++    }
++
++    errors = validator.verify_proposal(proposal, proposal_path, repo_root)
++
++    assert "change.diff.sha256 does not match ../evaluation/candidate.diff" in errors
++    assert any("unverifiable URI scheme" in error for error in errors)
++
++
++def test_verify_rejects_nonexistent_or_abbreviated_git_commit(tmp_path: Path) -> None:
++    validator = load_validator()
++    proposal, proposal_path, _, repo_root = accepted_fixture(tmp_path)
++    proposal["rollback"]["commit"] = "a" * 40
++
++    errors = validator.verify_proposal(proposal, proposal_path, repo_root)
++
++    assert "rollback.commit does not resolve to a commit in --repo-root" in errors
+ 
+-    assert validator.validate_proposal(proposal) == []
++    proposal["rollback"]["commit"] = "abc123"
++    errors = validator.verify_proposal(proposal, proposal_path, repo_root)
++    assert "rollback.commit must be a full 40- or 64-character commit hash" in errors
+ 
+ 
+-def test_rejects_holdout_contamination_and_self_approval() -> None:
++def test_lint_requires_outputs_traces_criteria_and_timestamp(tmp_path: Path) -> None:
+     validator = load_validator()
+-    proposal = valid_proposal()
+-    proposal["evaluation"]["holdout_cases"] = ["known-failure"]
+-    proposal["approval"]["approved_by"] = "agent:author"
++    proposal, _, _, _ = accepted_fixture(tmp_path)
++    proposal["evaluation"]["runs"][0].pop("tool_trace")
++    proposal["evaluation"]["runs"][1]["criterion_results"] = []
++    proposal["approval"]["decided_at"] = "not-a-timestamp"
+ 
+-    errors = validator.validate_proposal(proposal)
++    errors = validator.lint_proposal(proposal)
++
++    assert "evaluation.runs[0].tool_trace.ref is required" in errors
++    assert any("criterion_results must cover" in error for error in errors)
++    assert "approval.decided_at must be an RFC 3339 timestamp" in errors
++
++
++def test_lint_rejects_unknown_runs_and_duplicate_criterion_results(tmp_path: Path) -> None:
++    validator = load_validator()
++    proposal, _, _, _ = accepted_fixture(tmp_path)
++    duplicate = dict(proposal["evaluation"]["runs"][0]["criterion_results"][0])
++    proposal["evaluation"]["runs"][0]["criterion_results"].append(duplicate)
++    extra_run = dict(proposal["evaluation"]["runs"][1])
++    extra_run["case_id"] = "invented-case"
++    proposal["evaluation"]["runs"].append(extra_run)
++
++    errors = validator.lint_proposal(proposal)
++
++    assert any("criterion_id must be unique" in error for error in errors)
++    assert any("references an unknown case or variant" in error for error in errors)
++
++
++def test_gate_rejects_self_approval_and_untrusted_approver(tmp_path: Path) -> None:
++    validator = load_validator()
++    proposal, proposal_path, policy_path, repo_root = accepted_fixture(tmp_path)
++    proposal["proposed_by"] = "human:reviewer"
++
++    errors = validator.gate_proposal(proposal, proposal_path, repo_root, policy_path)
+ 
+-    assert "baseline_cases and holdout_cases must be disjoint" in errors
+     assert "proposal author cannot approve the same proposal" in errors
+ 
++    proposal["proposed_by"] = "agent:author"
++    proposal["approval"]["principal_id"] = "human:invented"
++    errors = validator.gate_proposal(proposal, proposal_path, repo_root, policy_path)
++    assert "approval principal/provider is not trusted by the supplied policy" in errors
++
+ 
+-def test_rejects_incompatible_version_level_and_incomplete_results() -> None:
++def test_gate_rejects_policy_different_from_recorded_digest(tmp_path: Path) -> None:
+     validator = load_validator()
+-    proposal = valid_proposal()
+-    proposal["target"]["candidate_version"] = "2.0.0"
+-    proposal["evaluation"]["results"] = []
++    proposal, proposal_path, policy_path, repo_root = accepted_fixture(tmp_path)
++    policy = json.loads(policy_path.read_text(encoding="utf-8"))
++    policy["trusted_principals"].append(
++        {"principal_id": "human:invented", "provider": "local-test", "roles": ["instruction-owner"]}
++    )
++    policy_path.write_text(json.dumps(policy), encoding="utf-8")
+ 
+-    errors = validator.validate_proposal(proposal)
++    errors = validator.gate_proposal(proposal, proposal_path, repo_root, policy_path)
+ 
+-    assert "a minor change must preserve major and increase minor" in errors
+-    assert "accepted proposal results must cover every baseline and holdout case" in errors
++    assert "approval.policy.sha256 does not match ../../release-policy.json" in errors
++
++
++def test_rolled_back_requires_execution_regression_and_postcheck(tmp_path: Path) -> None:
++    validator = load_validator()
++    proposal, _, _, _ = accepted_fixture(tmp_path)
++    proposal["status"] = "rolled-back"
++
++    errors = validator.lint_proposal(proposal)
++
++    assert "rollback.executed_at is required" in errors
++    assert "rollback.regression.ref is required" in errors
++    assert "rollback.postcheck.ref is required" in errors
++
++
++def test_cli_reports_distinct_validation_levels(tmp_path: Path) -> None:
++    proposal, proposal_path, policy_path, repo_root = accepted_fixture(tmp_path)
++    proposal_path.write_text(json.dumps(proposal), encoding="utf-8")
++    commands = [
++        (["lint", str(proposal_path)], "proposal structure is valid"),
++        (
++            ["verify", str(proposal_path), "--repo-root", str(repo_root)],
++            "proposal artifacts are verified",
++        ),
++        (
++            [
++                "gate",
++                str(proposal_path),
++                "--repo-root",
++                str(repo_root),
++                "--policy",
++                str(policy_path),
++            ],
++            "release gate passed under the supplied approval policy",
++        ),
++    ]
++
++    for arguments, expected in commands:
++        result = subprocess.run(
++            [sys.executable, str(VALIDATOR_PATH), *arguments],
++            check=False,
++            capture_output=True,
++            text=True,
++        )
++        assert result.returncode == 0, result.stderr
++        assert result.stdout.strip() == expected

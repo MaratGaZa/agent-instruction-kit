@@ -1,0 +1,20 @@
+Frozen evaluator: evolve-ai-instructions package 1.0.1, protocol schema 1.0.0
+Reproduction date: 2026-07-15
+
+Observed protocol 1.x gaps:
+
+1. A draft containing only target metadata and a hypothesis is rejected because evidence,
+   baseline, holdout, and acceptance criteria are required for every lifecycle state.
+2. proposed_by="same-person" and approved_by="human:same-person" are treated as different.
+3. rollback.ref="not-a-git-ref" with verified=true is accepted.
+4. Evaluation results contain booleans but no input, output, trace, evaluator, or criterion records.
+
+Observed parallel v2 draft gaps:
+
+1. An incomplete object crashes with AttributeError in _check_local_path_exists instead of returning
+   validation errors.
+2. A structurally plausible accepted proposal passes with invented artifact references,
+   approved_at="not-a-timestamp", rollback.ref="deadbeef", no tool traces, no baseline_pass values,
+   and criterion_rationale="trust me".
+3. The CLI prints "proposal is valid" even though only partial structural checks are complete.
+

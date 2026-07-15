@@ -1,0 +1,79 @@
+{
+  "candidate_diff": {
+    "ref": "candidate.diff",
+    "sha256": "1cb084544a1a757d0605940febef4ce0b93b7cc86dc2d59cac8ef0c471cab363"
+  },
+  "evaluator": {
+    "system": "Codex with deterministic pytest assertions",
+    "model": "GPT-5",
+    "configuration_ref": "evaluation-design.json"
+  },
+  "verification": {
+    "commands": [
+      "uv run pytest",
+      "uv run ruff check .",
+      "git diff --check",
+      "uv run python scripts/install_skills.py --target /tmp/agent-instruction-kit-skills",
+      "uv run python scripts/install_skills.py --target /tmp/agent-instruction-kit-skills --check"
+    ],
+    "observed_output": [
+      "19 tests passed",
+      "Ruff: All checks passed",
+      "git diff --check: no errors",
+      "installed: evolve-ai-instructions",
+      "verified: evolve-ai-instructions"
+    ]
+  },
+  "cases": [
+    {
+      "case_id": "baseline-malformed-input",
+      "baseline_pass": false,
+      "candidate_pass": true,
+      "criteria": ["AC-01"],
+      "evidence": "test_lint_never_crashes_for_malformed_object"
+    },
+    {
+      "case_id": "baseline-invented-artifacts",
+      "baseline_pass": false,
+      "candidate_pass": true,
+      "criteria": ["AC-02", "AC-03"],
+      "evidence": "digest, URI, Git commit, policy digest, and complete-run adversarial tests"
+    },
+    {
+      "case_id": "baseline-self-approval-alias",
+      "baseline_pass": false,
+      "candidate_pass": true,
+      "criteria": ["AC-03"],
+      "evidence": "test_gate_rejects_self_approval_and_untrusted_approver"
+    },
+    {
+      "case_id": "holdout-draft-incremental",
+      "baseline_pass": false,
+      "candidate_pass": true,
+      "criteria": ["AC-04"],
+      "evidence": "test_draft_allows_incomplete_evidence_and_evaluation"
+    },
+    {
+      "case_id": "holdout-rejected-and-rolled-back",
+      "baseline_pass": true,
+      "candidate_pass": true,
+      "criteria": ["AC-04"],
+      "evidence": "rejected and rolled-back lifecycle tests"
+    },
+    {
+      "case_id": "holdout-portable-invocation",
+      "baseline_pass": false,
+      "candidate_pass": true,
+      "criteria": ["AC-05", "AC-06"],
+      "evidence": "test_cli_reports_distinct_validation_levels and synchronized skill protocol"
+    },
+    {
+      "case_id": "holdout-bilingual-contract",
+      "baseline_pass": true,
+      "candidate_pass": true,
+      "criteria": ["AC-07"],
+      "evidence": "test_bilingual_readmes_match_current_package_versions"
+    }
+  ]
+}
+

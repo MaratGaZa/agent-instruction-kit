@@ -1,68 +1,112 @@
 # Evaluation Protocol
 
-## Scope
+## Contents
 
-Use this protocol for any instruction that influences an AI agent's development behavior: skills,
-rules, prompts, policies, agent context files, checklists, templates, or orchestration procedures.
-Keep domain-specific commands and conventions outside the core protocol.
+1. Scope and evidence
+2. Proposal artifacts
+3. Evaluation design
+4. Lifecycle
+5. Validation levels
+6. Approval and rollback
+7. Project adapters
 
-## Evidence Gate
+## Scope and Evidence
 
-A qualifying item has a stable `artifact_ref`, an `independence_key`, and an observable finding.
-Raw sessions, task outputs, diffs, logs, tests, reviews, telemetry, incidents, and direct user feedback
-qualify. Generated summaries are navigation aids and corroboration only.
+Apply this protocol to skills, rules, prompts, policies, agent context, checklists, templates, and
+orchestration procedures that influence AI development behavior.
 
-Pass the gate with either:
+A qualifying evidence item has a stable id, qualifying kind, retained artifact with SHA-256,
+independence key, and observable finding. Pass the evidence gate with two qualifying items having
+different independence keys, or one critical incident with a retained reproducer. Summaries are
+navigation aids only. Different keys are claims of independence, not proof; reviewers must reject
+keys that refer to copied or causally dependent observations.
 
-1. at least two qualifying items with different `independence_key` values; or
-2. one critical incident with a stable `reproducer_ref`.
+## Proposal Artifacts
 
-Different summaries of the same session are one source. Repeated model agreement without an external
-artifact is not independent evidence.
+Every mechanically verified file uses this object:
 
-## Change Level
+```json
+{"ref": "relative/or/absolute/path", "sha256": "64-lowercase-hex-characters"}
+```
 
-| Level | Use when | Compatibility |
-|---|---|---|
-| `patch` | Clarifying wording or fixing an ambiguity without changing required behavior | Backward compatible |
-| `minor` | Adding a trigger, scenario, output, gate, or optional capability | Backward compatible extension |
-| `major` | Removing behavior or changing a required workflow, input, output, or approval contract | Potentially incompatible |
+Relative references resolve from the proposal directory. Core `verify` accepts local paths and
+`file://` references. Remote or custom URI schemes require an adapter that materializes and
+authenticates the artifact locally before core verification.
 
-Use semantic versions. The candidate version must increase and match the declared level.
+Candidate-or-later proposals retain:
+
+- candidate diff;
+- evidence and any critical reproducer;
+- evaluator system, model, and configuration;
+- separate baseline and held-out inputs;
+- observable acceptance criteria;
+- the full pre-change Git commit.
+
+Accepted proposals additionally retain baseline and candidate output plus tool trace for every case,
+criterion-level pass/fail and rationale, and an approval attestation.
 
 ## Evaluation Design
 
-Define observable criteria before running the candidate. Include:
+Define criteria and inputs before running the candidate. Include evidence-derived baseline cases and
+at least one held-out case that did not motivate the change. Add normal, edge, and refusal/stop cases
+when applicable. Run current and candidate instructions with the same task input and relevant
+context. Record evaluator system, exact model identifier, and configuration artifact.
 
-- evidence-derived baseline cases that reproduce the known problem;
-- at least one held-out case not used to design the change;
-- a normal case, an edge case, and a refusal/stop case when they apply;
-- identical task inputs and relevant context for baseline and candidate;
-- output artifacts, tool traces, or deterministic assertions rather than confidence statements.
+Each case links to the criteria it exercises. Each baseline and candidate run must cover those
+criteria, retain output and tool trace, and explain each decision. Every candidate result must pass;
+held-out behavior that passed under the baseline must remain passing.
 
-Do not reveal expected answers to an evaluating agent unless the task itself normally includes them.
-Use a fresh context where practical. A candidate passes only when every required case passes and no
-protected baseline behavior regresses.
+## Change Level
+
+| Level | Contract |
+|---|---|
+| `patch` | Clarification without a required behavioral change |
+| `minor` | Backward-compatible trigger, scenario, output, gate, or optional capability |
+| `major` | Incompatible required workflow, input, output, lifecycle, or approval change |
+
+The semantic version must increase consistently with the selected level.
 
 ## Lifecycle
 
-`draft` records a hypothesis and incomplete evidence. `candidate` has passed the evidence gate and has
-a rollback reference plus a frozen evaluation design. `accepted` additionally has complete passing
-results and independent approval. `rejected` remains evidence for future work. `rolled-back` records
-an accepted version that was reverted after a real-world regression.
+| Status | Required state |
+|---|---|
+| `draft` | Target, versions, hypothesis, and summary; evidence and evaluation may be incomplete |
+| `candidate` | Evidence gate passed; diff, inputs, criteria, evaluator, and rollback commit frozen |
+| `accepted` | Complete passing runs plus independent approval attestation |
+| `rejected` | Decision timestamp and reason; candidate completeness is not required |
+| `rolled-back` | Previously accepted record plus execution timestamp, regression, and post-check artifacts |
+
+Never convert a failed candidate into a passing record by changing frozen criteria. Create a new
+proposal or explicitly reject the candidate.
+
+## Validation Levels
+
+`lint` checks only deterministic proposal structure. `verify` adds artifact existence and digest
+checks plus Git commit resolution. `gate` adds an approval policy and permits release only for an
+accepted proposal. Success messages intentionally distinguish these guarantees.
+
+The core validator cannot determine whether prose is true, prove causal independence, authenticate a
+remote reviewer, or judge output quality. Human review and provider-specific adapters remain
+mandatory where those guarantees matter.
 
 ## Approval and Rollback
 
-The proposer and approver must be different identities. An AI may propose; a human owner or an
-independent reviewer approves. Before activation, record the immutable pre-change Git commit or tag.
-Commit the proposal with the candidate so the decision can be audited. Roll back with version control,
-then add a new corrective proposal; never create parallel files such as `skill-old.md`.
+An accepted proposal records a globally meaningful `principal_id`, provider, RFC 3339 decision time,
+decision, and hashed attestation. The gate requires an external policy that lists trusted principals,
+providers, roles, and required approval roles. Exact identifiers avoid heuristic identity
+normalization. The accepted proposal records the policy digest, and `gate` rejects a different
+supplied policy. The policy and attestation are auditable records; an adapter must obtain them from
+the authoritative identity provider when identity authentication is required.
 
-For a self-change to this protocol, use the last accepted protocol version as the evaluator and require
-human approval. A candidate protocol cannot define its own passing criteria or approve itself.
+The rollback commit must be a full hash and resolve to a commit in the supplied repository. Revert
+through version control; do not maintain copied legacy instruction bodies.
+
+For a self-change, use the last accepted protocol and evaluator. The candidate cannot define its own
+acceptance criteria or approve itself.
 
 ## Project Adapters
 
-An adapter may add repository paths, test commands, artifact formats, compliance requirements, or
-approval roles. It must not weaken the evidence, holdout, independence, version, or rollback gates.
-Test each adapter in its real environment before marking it accepted.
+Adapters may define repository locations, artifact materialization, provider API checks, trusted
+principals, test commands, privacy rules, or compliance requirements. Test an adapter in its real
+environment. It may strengthen evidence, holdout, approval, version, and rollback gates but must not
+weaken them.

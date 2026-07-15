@@ -1,0 +1,12 @@
+{
+  "schema_version": "1.0.0",
+  "policy_id": "project-release-policy",
+  "required_approval_roles": ["instruction-owner"],
+  "trusted_principals": [
+    {
+      "principal_id": "github:repository-owner",
+      "provider": "github",
+      "roles": ["instruction-owner"]
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "frozen_protocol": {
+    "package_version": "1.0.1",
+    "schema_version": "1.0.0",
+    "git_commit": "e4e2c3fe3d2ec2979a0c98beda7488971d8d1124"
+  },
+  "acceptance_criteria": [
+    {
+      "id": "AC-01",
+      "statement": "Lint returns deterministic errors for malformed or lifecycle-incomplete proposals and never crashes."
+    },
+    {
+      "id": "AC-02",
+      "statement": "Verify checks local artifact existence and SHA-256 digests and resolves the immutable rollback commit in Git."
+    },
+    {
+      "id": "AC-03",
+      "statement": "Gate requires complete baseline and candidate runs, criterion-level results, output and tool-trace artifacts, and a policy-authorized independent approval attestation."
+    },
+    {
+      "id": "AC-04",
+      "statement": "Draft, candidate, accepted, rejected, and rolled-back states enforce distinct documented requirements."
+    },
+    {
+      "id": "AC-05",
+      "statement": "CLI output distinguishes structural validity, artifact verification, and release-gate success without overstating guarantees."
+    },
+    {
+      "id": "AC-06",
+      "statement": "The skill remains vendor-, model-, stack-, and project-independent; environment policy stays in an adapter."
+    },
+    {
+      "id": "AC-07",
+      "statement": "English and Russian documentation describe the same 2.0.0 contract and portable invocation."
+    }
+  ],
+  "cases": [
+    {"id": "baseline-malformed-input", "kind": "baseline", "criteria": ["AC-01"]},
+    {"id": "baseline-invented-artifacts", "kind": "baseline", "criteria": ["AC-02", "AC-03"]},
+    {"id": "baseline-self-approval-alias", "kind": "baseline", "criteria": ["AC-03"]},
+    {"id": "holdout-draft-incremental", "kind": "holdout", "criteria": ["AC-04"]},
+    {"id": "holdout-rejected-and-rolled-back", "kind": "holdout", "criteria": ["AC-04"]},
+    {"id": "holdout-portable-invocation", "kind": "holdout", "criteria": ["AC-05", "AC-06"]},
+    {"id": "holdout-bilingual-contract", "kind": "holdout", "criteria": ["AC-07"]}
+  ]
+}
+

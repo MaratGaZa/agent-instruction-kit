@@ -30,7 +30,9 @@ must not approve itself or change acceptance criteria after seeing failures.
 ## Contribution Rules
 
 - Work on a branch and submit a pull request; never push directly to `main`.
-- Repository owner `@MaratGaZa` must approve every change, plus one other authorized collaborator.
+- Solo-maintainer mode temporarily permits merge without an approving review. Changes must still use
+  a pull request and pass required CI. Restore owner plus collaborator approval when a second
+  authorized account is available.
 - Keep English canonical documentation and maintained translations synchronized.
 - Do not commit secrets, private chat transcripts, credentials, generated caches, or `.DS_Store`.
 - Keep project/vendor-specific behavior in adapters; do not weaken portable core gates.

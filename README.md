@@ -60,21 +60,23 @@ uv run python scripts/install_skills.py --check
 ```bash
 uv run pytest
 uv run ruff check .
-uv run python skills/evolve-ai-instructions/scripts/validate_proposal.py \
-  governance/proposals/evolve-ai-instructions-readme-localization-20260715.json
+uv run python skills/evolve-ai-instructions/scripts/validate_proposal.py lint <proposal.json>
 ```
 
 ## Contribution Governance
 
-All changes reach `main` through pull requests. A merge requires:
+All changes reach `main` through pull requests. During the temporary solo-maintainer period, a merge
+requires:
 
 1. all required CI checks to pass;
-2. approval from repository owner and code owner [`@MaratGaZa`](https://github.com/MaratGaZa);
-3. one additional approval from a collaborator with repository review permission;
-4. resolved review conversations and current approvals after the latest substantive push.
+2. resolved review conversations;
+3. linear squash history and an auditable pull request.
 
-Direct pushes, force pushes, branch deletion, and self-approved instruction promotion are prohibited.
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the artifact and evaluation requirements.
+Approving reviews are temporarily not required because GitHub does not allow the sole maintainer to
+approve their own pull request. Required code-owner plus collaborator approval will be restored when
+a second authorized account is available. Direct pushes, force pushes, branch deletion, and
+self-approved instruction promotion remain prohibited. See [CONTRIBUTING.md](CONTRIBUTING.md) for the
+artifact and evaluation requirements.
 
 ## Language Policy
 

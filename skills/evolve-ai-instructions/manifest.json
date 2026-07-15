@@ -1,6 +1,6 @@
 {
   "name": "evolve-ai-instructions",
-  "version": "1.0.1",
-  "protocol_schema_version": "1.0.0",
+  "version": "2.0.0",
+  "protocol_schema_version": "2.0.0",
   "canonical_entrypoint": "SKILL.md"
 }

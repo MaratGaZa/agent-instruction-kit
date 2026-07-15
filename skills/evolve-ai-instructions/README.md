@@ -17,7 +17,8 @@ evolve-ai-instructions/
 │   └── evaluation-protocol.md
 ├── assets/
 │   ├── change-proposal.example.json
-│   └── project-adapter.example.md
+│   ├── project-adapter.example.md
+│   └── release-policy.example.json
 ├── docs/
 │   └── ru/
 │       └── README.md
@@ -45,8 +46,8 @@ The manifest stores package-level identity and versioning:
 ```json
 {
   "name": "evolve-ai-instructions",
-  "version": "1.0.1",
-  "protocol_schema_version": "1.0.0",
+  "version": "2.0.0",
+  "protocol_schema_version": "2.0.0",
   "canonical_entrypoint": "SKILL.md"
 }
 ```
@@ -86,8 +87,15 @@ larger reference only when it performs an instruction-evolution task.
 This is a machine-readable template for an instruction-change proposal. JSON is used because it is
 unambiguous, model-independent, suitable for CI, and deterministic to validate.
 
-The proposal records the target, versions, hypothesis, evidence, baseline and holdout cases, results,
-approval, and rollback reference.
+The v2 proposal records hashed candidate, evidence, evaluator, input, output, tool-trace, approval,
+and rollback data. Cases link to frozen criteria, and every accepted baseline/candidate run records a
+criterion-level result and rationale.
+
+## `assets/release-policy.example.json`
+
+The release-policy template is the portable boundary between core validation and local identity
+governance. It lists trusted principal/provider pairs, their roles, and roles required for promotion.
+Projects own and version the concrete policy; the core skill contains no project identities.
 
 ## `assets/project-adapter.example.md`
 
@@ -96,6 +104,7 @@ This template isolates environment-specific behavior from the portable core. An 
 - repository paths;
 - validation commands;
 - approval roles;
+- authenticated export of provider attestations and remote artifacts;
 - security and compliance requirements;
 - stack or architecture constraints.
 
@@ -104,19 +113,28 @@ versioning, or rollback gates.
 
 ## `scripts/validate_proposal.py`
 
-The dependency-free Python validator checks deterministic invariants rather than subjective output
-quality:
+The dependency-free Python validator exposes cumulative validation levels:
 
-- semantic version compatibility;
-- sufficient independent evidence;
-- the critical-incident reproducer exception;
-- baseline/holdout separation;
-- complete evaluation results;
-- self-approval prevention;
-- a verified rollback reference.
+- `lint` checks schema, lifecycle, semantic versions, evidence gates, cases, runs, criterion results,
+  timestamps, and artifact metadata without reading referenced state;
+- `verify` also resolves local artifacts, validates SHA-256, confirms the target file, and resolves
+  the full rollback commit in a supplied Git repository;
+- `gate` also requires an accepted proposal and applies a supplied approval policy.
 
-The AI agent performs semantic analysis; the script enforces the parts that must remain mechanical and
-repeatable.
+Example portable invocation:
+
+```bash
+python <resolved-skill-directory>/scripts/validate_proposal.py lint <proposal.json>
+python <resolved-skill-directory>/scripts/validate_proposal.py verify <proposal.json> \
+  --repo-root <repository>
+python <resolved-skill-directory>/scripts/validate_proposal.py gate <proposal.json> \
+  --repo-root <repository> --policy <release-policy.json>
+```
+
+The validator does not judge prose, prove causal independence, or authenticate a remote account. A
+human reviews semantic quality, and a provider-specific adapter obtains authoritative attestations
+when required. Consequently, its messages distinguish valid structure, verified artifacts, and a
+policy-backed release gate.
 
 ## Language Layout
 
