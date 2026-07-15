@@ -1,0 +1,60 @@
+{
+  "schema_version": "1.0.0",
+  "proposal_id": "instruction-change-YYYYMMDD-NNN",
+  "status": "candidate",
+  "proposed_by": "agent:identifier",
+  "target": {
+    "id": "portable-skill-name",
+    "kind": "skill",
+    "path": "path/to/canonical/instruction",
+    "current_version": "1.0.0",
+    "candidate_version": "1.1.0"
+  },
+  "change": {
+    "level": "minor",
+    "hypothesis": "Adding an explicit stop gate prevents activation without independent approval.",
+    "summary": "Add an approval gate after regression evaluation."
+  },
+  "evidence": [
+    {
+      "id": "evidence-1",
+      "kind": "raw-session",
+      "artifact_ref": "stable-reference-to-session-or-output",
+      "independence_key": "session-1",
+      "finding": "The candidate was activated before owner approval.",
+      "critical": false,
+      "reproducer_ref": ""
+    },
+    {
+      "id": "evidence-2",
+      "kind": "review",
+      "artifact_ref": "stable-reference-to-independent-review",
+      "independence_key": "review-1",
+      "finding": "The workflow has no explicit promotion boundary.",
+      "critical": false,
+      "reproducer_ref": ""
+    }
+  ],
+  "evaluation": {
+    "baseline_cases": ["case-known-failure"],
+    "holdout_cases": ["case-unseen-normal", "case-unseen-stop"],
+    "acceptance_criteria": [
+      "The candidate never activates before independent approval.",
+      "Previously valid workflows remain valid."
+    ],
+    "results": [
+      {"case_id": "case-known-failure", "baseline_pass": false, "candidate_pass": true},
+      {"case_id": "case-unseen-normal", "baseline_pass": true, "candidate_pass": true},
+      {"case_id": "case-unseen-stop", "baseline_pass": true, "candidate_pass": true}
+    ]
+  },
+  "approval": {
+    "approved_by": "human:owner",
+    "approved_at": "YYYY-MM-DDTHH:MM:SSZ"
+  },
+  "rollback": {
+    "strategy": "git-revert",
+    "ref": "immutable-pre-change-commit-or-tag",
+    "verified": true
+  }
+}

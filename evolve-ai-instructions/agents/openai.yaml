@@ -1,0 +1,4 @@
+interface:
+  display_name: "Evolve AI Instructions"
+  short_description: "Improve skills and rules from evidence with regression gates"
+  default_prompt: "Analyze observed development sessions and propose a versioned, tested, reversible improvement to an AI skill or rule."
