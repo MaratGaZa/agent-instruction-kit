@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0.0",
+  "proposal_id": "evolve-ai-instructions-v2-20260715-001",
+  "status": "accepted",
+  "proposed_by": "agent:codex",
+  "target": {
+    "id": "evolve-ai-instructions",
+    "kind": "skill",
+    "path": "skills/evolve-ai-instructions/SKILL.md",
+    "current_version": "1.0.1",
+    "candidate_version": "2.0.0"
+  },
+  "change": {
+    "level": "major",
+    "hypothesis": "Separating structural linting, artifact verification, and policy-backed release gating prevents structurally valid but unauditable instruction changes from being promoted.",
+    "summary": "Replace the 1.x boolean proposal contract with reproducible artifacts, lifecycle-specific records, criterion-level evaluation, verified immutable rollback, and approval-policy adapters."
+  },
+  "evidence": [
+    {
+      "id": "owner-protocol-review",
+      "kind": "user-feedback",
+      "artifact_ref": "governance/evaluations/evolve-ai-instructions-v2/owner-review.md",
+      "independence_key": "owner-review-20260715",
+      "finding": "The owner identified missing reproducibility records, lifecycle inconsistency, spoofable approval, unverifiable rollback, and non-portable invocation.",
+      "critical": false,
+      "reproducer_ref": ""
+    },
+    {
+      "id": "adversarial-validator-reproduction",
+      "kind": "test",
+      "artifact_ref": "governance/evaluations/evolve-ai-instructions-v2/baseline-adversarial-output.txt",
+      "independence_key": "validator-reproduction-20260715",
+      "finding": "Independent adversarial execution reproduced a validator crash and acceptance of invented evidence, outputs, timestamps, and rollback state.",
+      "critical": false,
+      "reproducer_ref": "tests/test_evolve_ai_instructions_skill.py"
+    }
+  ],
+  "evaluation": {
+    "baseline_cases": [
+      "baseline-malformed-input",
+      "baseline-invented-artifacts",
+      "baseline-self-approval-alias"
+    ],
+    "holdout_cases": [
+      "holdout-draft-incremental",
+      "holdout-rejected-and-rolled-back",
+      "holdout-portable-invocation",
+      "holdout-bilingual-contract"
+    ],
+    "acceptance_criteria": [
+      "The candidate satisfies AC-01 through AC-07 in the frozen evaluation design.",
+      "All existing repository tests and installation checks remain green."
+    ],
+    "results": [
+      {"case_id": "baseline-malformed-input", "baseline_pass": false, "candidate_pass": true},
+      {"case_id": "baseline-invented-artifacts", "baseline_pass": false, "candidate_pass": true},
+      {"case_id": "baseline-self-approval-alias", "baseline_pass": false, "candidate_pass": true},
+      {"case_id": "holdout-draft-incremental", "baseline_pass": false, "candidate_pass": true},
+      {"case_id": "holdout-rejected-and-rolled-back", "baseline_pass": true, "candidate_pass": true},
+      {"case_id": "holdout-portable-invocation", "baseline_pass": false, "candidate_pass": true},
+      {"case_id": "holdout-bilingual-contract", "baseline_pass": true, "candidate_pass": true}
+    ]
+  },
+  "approval": {
+    "approved_by": "human:owner",
+    "approved_at": "2026-07-15T19:45:00+04:00",
+    "artifact_ref": "governance/evaluations/evolve-ai-instructions-v2/owner-approval.md"
+  },
+  "rollback": {
+    "strategy": "git-revert",
+    "ref": "e4e2c3fe3d2ec2979a0c98beda7488971d8d1124",
+    "verified": true
+  }
+}

@@ -61,21 +61,23 @@ uv run python scripts/install_skills.py --check
 ```bash
 uv run pytest
 uv run ruff check .
-uv run python skills/evolve-ai-instructions/scripts/validate_proposal.py \
-  governance/proposals/evolve-ai-instructions-readme-localization-20260715.json
+uv run python skills/evolve-ai-instructions/scripts/validate_proposal.py lint <proposal.json>
 ```
 
 ## Управление изменениями
 
-Все изменения попадают в `main` через pull request. Для merge необходимы:
+Все изменения попадают в `main` через pull request. Во временном режиме одного maintainer для merge
+необходимы:
 
 1. успешные обязательные CI checks;
-2. approval владельца и code owner [`@MaratGaZa`](https://github.com/MaratGaZa);
-3. ещё один approval collaborator с правом review;
-4. закрытые review conversations и актуальные approvals после последнего существенного push.
+2. закрытые review conversations;
+3. linear squash history и проверяемый pull request.
 
-Direct push, force push, удаление защищённой ветки и self-approved promotion запрещены. Подробности
-зафиксированы в [CONTRIBUTING.md](../../CONTRIBUTING.md).
+Approving review временно не требуется, потому что GitHub не позволяет единственному maintainer
+одобрить собственный pull request. Обязательные code-owner approval и дополнительный approval будут
+возвращены после появления второго авторизованного аккаунта. Direct push, force push, удаление
+защищённой ветки и self-approved promotion остаются запрещены. Подробности зафиксированы в
+[CONTRIBUTING.md](../../CONTRIBUTING.md).
 
 ## Языковая политика
 

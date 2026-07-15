@@ -1,0 +1,62 @@
+{
+  "schema_version": "1.0.0",
+  "proposal_id": "solo-maintainer-review-policy-20260715-001",
+  "status": "accepted",
+  "proposed_by": "agent:codex",
+  "target": {
+    "id": "repository-review-policy",
+    "kind": "policy",
+    "path": "AGENTS.md",
+    "current_version": "1.0.0",
+    "candidate_version": "1.1.0"
+  },
+  "change": {
+    "level": "minor",
+    "hypothesis": "Removing required approving reviews temporarily allows the sole maintainer to merge audited pull requests while CI and branch-safety controls remain enforced.",
+    "summary": "Document a temporary solo-maintainer exception for GitHub approving reviews."
+  },
+  "evidence": [
+    {
+      "id": "owner-solo-maintainer-request",
+      "kind": "user-feedback",
+      "artifact_ref": "chat://2026-07-15/solo-maintainer-review-policy",
+      "independence_key": "owner-request-20260715",
+      "finding": "The sole repository owner explicitly requested removal of the blocking approval requirement.",
+      "critical": false,
+      "reproducer_ref": ""
+    },
+    {
+      "id": "github-protection-observation",
+      "kind": "task-output",
+      "artifact_ref": "github://MaratGaZa/agent-instruction-kit/branches/main/protection",
+      "independence_key": "github-protection-api-20260715",
+      "finding": "GitHub requires two approvals, CODEOWNER review, and last-push approval, which the sole owner cannot satisfy on their own pull request.",
+      "critical": false,
+      "reproducer_ref": "gh api repos/MaratGaZa/agent-instruction-kit/branches/main/protection"
+    }
+  ],
+  "evaluation": {
+    "baseline_cases": ["sole-owner-pr-is-blocked"],
+    "holdout_cases": ["ci-remains-required", "force-push-remains-disabled"],
+    "acceptance_criteria": [
+      "Required approving reviews and CODEOWNER review are disabled.",
+      "Pull requests and required CI remain the merge path.",
+      "Linear history, conversation resolution, and force-push protection remain enabled.",
+      "Documentation states that the exception is temporary."
+    ],
+    "results": [
+      {"case_id": "sole-owner-pr-is-blocked", "baseline_pass": false, "candidate_pass": true},
+      {"case_id": "ci-remains-required", "baseline_pass": true, "candidate_pass": true},
+      {"case_id": "force-push-remains-disabled", "baseline_pass": true, "candidate_pass": true}
+    ]
+  },
+  "approval": {
+    "approved_by": "human:owner",
+    "approved_at": "2026-07-15T20:00:00+04:00"
+  },
+  "rollback": {
+    "strategy": "restore-branch-protection",
+    "ref": "e4e2c3fe3d2ec2979a0c98beda7488971d8d1124",
+    "verified": true
+  }
+}

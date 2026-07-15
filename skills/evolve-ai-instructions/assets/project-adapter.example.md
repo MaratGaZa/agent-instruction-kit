@@ -1,44 +1,53 @@
 # Instruction Evolution Adapter: <Environment Name>
 
-Adapter version: `0.1.0`  
-Core protocol version: `1.0.0`  
+Adapter version: `0.1.0`
+Core protocol version: `2.0.0`
 Status: `draft`
 
 ## Scope
 
-Describe the repository, product, organization, or regulated environment covered by this adapter.
+Describe the repository, organization, or regulated environment covered by this adapter.
 
 ## Canonical Locations
 
 - Instructions: `<path or discovery rule>`
-- Change proposals: `<path>`
+- Proposals: `<path>`
 - Evaluation artifacts: `<path>`
-- Rules or policies: `<path>`
+- Release policy: `<path to JSON derived from release-policy.example.json>`
 
-## Local Validation
+## Artifact Materialization
 
-List the exact commands or review procedures required by this environment. These checks extend the
-core protocol; they do not replace its proposal validator or held-out behavioral evaluation.
+Describe how remote sessions, pull requests, logs, and approval attestations are exported, redacted,
+authenticated where required, and stored as local immutable files before `verify` or `gate`.
+
+## Validation
+
+List exact environment checks. Resolve the active skill directory instead of assuming an agent
+vendor's discovery path.
 
 ```text
-<validation command or manual check>
+python <resolved-skill-directory>/scripts/validate_proposal.py lint <proposal.json>
+python <resolved-skill-directory>/scripts/validate_proposal.py verify <proposal.json> --repo-root <repository>
+python <resolved-skill-directory>/scripts/validate_proposal.py gate <proposal.json> --repo-root <repository> --policy <release-policy.json>
 ```
 
-## Approval Roles
+## Approval Provider
 
-- Candidate author: `<role>`
-- Independent approver: `<different role or human owner>`
-- Emergency containment owner: `<role>`
+- Authoritative provider: `<GitHub, GitLab, local signature system, or other>`
+- Principal identifier format: `<provider:stable-id>`
+- Attestation export and authentication procedure: `<procedure or tool>`
+- Required approval roles: `<roles represented in release-policy.json>`
 
 ## Additional Constraints
 
-List stack, architecture, security, privacy, compliance, or release constraints that apply only here.
+List project, stack, architecture, security, privacy, compliance, or release constraints that apply
+only here.
 
 ## Adapter Evaluation
 
 - [ ] Tested in the real target environment.
-- [ ] Includes at least one normal, edge, and stop/refusal scenario where applicable.
-- [ ] Does not weaken evidence qualification or independence.
-- [ ] Does not reuse evidence cases as held-out cases.
-- [ ] Does not remove independent approval, semantic versioning, or rollback.
-- [ ] Has its own version and rollback reference.
+- [ ] Remote artifacts are authenticated before local materialization when required.
+- [ ] Release policy is owner-controlled and versioned.
+- [ ] Includes normal, edge, and stop/refusal scenarios where applicable.
+- [ ] Does not weaken evidence qualification, holdout separation, approval, versioning, or rollback.
+- [ ] Has its own semantic version and rollback reference.

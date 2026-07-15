@@ -5,60 +5,72 @@ description: Improve AI skills, rules, prompts, agent instructions, and reusable
 
 # Evolve AI Instructions
 
-Create a reversible instruction change from evidence. Treat the instruction as a behavioral artifact:
-compare the current and candidate versions, preserve held-out evaluation cases, and require an
-independent promotion decision.
+Create a reversible, evidence-backed instruction change. Compare the current and candidate
+instructions against frozen inputs, preserve held-out cases, and separate structural validation from
+artifact verification and the project release decision.
 
-Protocol version: `1.0.0`.
+Protocol version: `2.0.0`.
 
 ## Workflow
 
 1. Identify one target instruction and its current semantic version. Do not combine unrelated
-   skills, rules, prompts, or policies in one proposal.
-2. Collect raw evidence. A summary may locate a session, but it does not qualify without a stable
-   reference to the underlying task, output, diff, log, review, incident, or test.
-3. Read [the evaluation protocol](references/evaluation-protocol.md). Classify the proposed change
-   as `patch`, `minor`, or `major` and state a falsifiable behavioral hypothesis.
-4. Create a proposal from [the JSON template](assets/change-proposal.example.json). Keep evidence
-   cases separate from at least one held-out case that did not motivate the change.
-   If the environment needs local paths, commands, or approval roles, create a separate adapter from
-   [the adapter template](assets/project-adapter.example.md).
-5. Run the current and candidate instructions against the same evaluation inputs. Record observable
-   outputs and pass/fail results; do not let the candidate author rewrite failed criteria afterward.
-6. Validate the proposal:
+   behaviors in one proposal.
+2. Collect raw evidence. A summary may locate evidence but does not qualify without a retained,
+   redacted artifact and SHA-256 digest.
+3. Read [the evaluation protocol](references/evaluation-protocol.md). State a falsifiable hypothesis,
+   choose `patch`, `minor`, or `major`, and define criteria before running the candidate.
+4. Start with [the proposal template](assets/change-proposal.example.json). A `draft` may be
+   incomplete. Before changing it to `candidate`, freeze the diff, evaluator configuration, baseline
+   and held-out inputs, criteria, rollback commit, and qualifying evidence.
+5. Run the current and candidate instructions against the same case inputs. For every run retain the
+   actual output, tool trace, criterion-level result, and rationale. Do not rewrite criteria after
+   observing failures.
+6. Use the resolved skill directory from the active skill source locator; never assume `.agents/`:
 
    ```bash
-   python .agents/skills/evolve-ai-instructions/scripts/validate_proposal.py <proposal.json>
+   python <resolved-skill-directory>/scripts/validate_proposal.py lint <proposal.json>
+   python <resolved-skill-directory>/scripts/validate_proposal.py verify <proposal.json> \
+     --repo-root <repository>
+   python <resolved-skill-directory>/scripts/validate_proposal.py gate <proposal.json> \
+     --repo-root <repository> --policy <release-policy.json>
    ```
 
-7. Ask a human owner or an independent reviewer to accept or reject the candidate. The author must
-   not approve the same proposal.
-8. On acceptance, update the target's version and changelog, commit the exact candidate and proposal,
-   and retain the pre-change Git reference as the rollback point. On regression, revert the accepted
-   commit and mark the proposal `rolled-back`; do not maintain copied legacy bodies.
+7. Ask a human owner or independent reviewer to decide. An `accepted` proposal records a hashed
+   attestation and policy. The supplied policy must match the recorded digest and trust that exact
+   principal/provider and required role; the proposer cannot be the approver.
+8. Promote only the exact verified candidate. Commit its proposal and evaluation artifacts. On a
+   regression, revert through version control, retain regression and post-check artifacts, and mark
+   the proposal `rolled-back`.
+
+## Validation Levels
+
+- `lint` checks schema, semantic versions, lifecycle requirements, case separation, complete runs,
+  criterion results, timestamps, and artifact metadata. It reads no referenced state.
+- `verify` also resolves local artifacts, checks SHA-256 digests, confirms the target exists, and
+  resolves the full immutable rollback commit in the supplied Git repository.
+- `gate` also requires `status=accepted` and applies a supplied project approval policy.
+
+These levels are cumulative. `lint` does not mean artifacts are genuine; `verify` does not
+authenticate a remote account; `gate` trusts the supplied policy and retained attestation. A
+provider-specific adapter must independently obtain or authenticate that attestation when required.
 
 ## Non-Negotiable Gates
 
-- Do not edit or activate a target directly from chat memory or a generated summary.
-- Require two independent qualifying evidence sources, or one critical incident plus a reproducer.
-- Require baseline cases, held-out cases, explicit acceptance criteria, and candidate results.
-- Do not use the same observation as both training evidence and held-out evaluation.
-- Do not expose secrets, personal chat content, or sensitive logs in the proposal; store redacted
-  references and minimum necessary excerpts.
-- Do not let this skill approve a change to itself. Evaluate self-changes with a frozen prior version
-  of the protocol and require human approval.
-- Keep project, stack, framework, architecture, model, and vendor instructions in a separate adapter.
-  The core protocol contains only evidence, evaluation, lifecycle, versioning, and rollback rules.
+- Do not activate a target directly from chat memory or a generated summary.
+- Require two qualifying sources with different independence keys, or one critical incident plus a
+  reproducer. Different labels do not make copied evidence independent.
+- Keep evidence cases separate from at least one held-out case.
+- Store actual inputs, outputs, tool traces, evaluator configuration, and candidate diff with SHA-256.
+- Do not expose secrets, personal chat content, or sensitive logs; retain redacted minimum evidence.
+- Do not let this skill approve a change to itself. Evaluate self-changes with the last accepted
+  protocol and require human approval.
+- Keep project, stack, architecture, model, vendor, identity-provider, and approval-role details in
+  an adapter. An adapter may strengthen but not weaken this protocol.
 
 ## Outputs
 
-Produce:
+Produce one proposal, candidate diff, evaluation inputs and runs, approval or rejection record, and
+immutable rollback commit. For accepted changes, retain the policy and approval attestation used by
+the release gate.
 
-- one machine-valid proposal;
-- the candidate instruction diff;
-- baseline and candidate evaluation records;
-- an approval or rejection record;
-- an immutable rollback reference for accepted changes.
-
-Follow the target repository's canonical instruction-evolution rule when one exists. A local rule or
-adapter may strengthen this protocol but must not weaken its gates.
+Follow the target repository's canonical evolution rule when one exists.

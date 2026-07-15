@@ -30,14 +30,15 @@ uv run python scripts/install_skills.py --target /tmp/agent-instruction-kit-skil
 
 ## Review and Merge Policy
 
-The `main` branch is protected. Every merge requires two approvals:
+The `main` branch is protected. While the repository has one maintainer, pull requests may merge
+without an approving review. Required CI must still pass, conversations must be resolved, and direct
+or force pushes remain prohibited. Use squash merge so `main` retains one auditable commit per pull
+request.
 
-- one approval from code owner and repository owner `@MaratGaZa`;
-- one approval from another authorized collaborator.
-
-Required CI must pass, conversations must be resolved, and stale approvals are dismissed after new
-changes. Contributors cannot approve their own promotion. Use squash merge so `main` retains one
-reviewed commit per pull request.
+This is a temporary solo-maintainer exception. When a second authorized account is available, restore
+required code-owner approval plus one additional independent approval. Instruction proposals still
+record an independent human promotion decision; the exception changes GitHub enforcement, not the
+evidence and rollback protocol.
 
 ## Licensing
 

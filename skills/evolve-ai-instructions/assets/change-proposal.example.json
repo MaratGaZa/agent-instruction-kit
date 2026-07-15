@@ -1,60 +1,88 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "2.0.0",
   "proposal_id": "instruction-change-YYYYMMDD-NNN",
   "status": "candidate",
-  "proposed_by": "agent:identifier",
+  "proposed_by": "provider:principal-id",
   "target": {
-    "id": "portable-skill-name",
+    "id": "portable-instruction-name",
     "kind": "skill",
-    "path": "path/to/canonical/instruction",
-    "current_version": "1.0.0",
-    "candidate_version": "1.1.0"
+    "path": "../../skills/portable-instruction-name/SKILL.md",
+    "current_version": "1.2.3",
+    "candidate_version": "2.0.0"
   },
   "change": {
-    "level": "minor",
-    "hypothesis": "Adding an explicit stop gate prevents activation without independent approval.",
-    "summary": "Add an approval gate after regression evaluation."
+    "level": "major",
+    "hypothesis": "The candidate produces an observable improvement without regressing held-out behavior.",
+    "summary": "Describe one behavioral contract change.",
+    "diff": {
+      "ref": "../evaluations/instruction-change/candidate.diff",
+      "sha256": "replace-with-sha256-of-candidate-diff"
+    }
   },
   "evidence": [
     {
-      "id": "evidence-1",
+      "id": "observed-failure",
       "kind": "raw-session",
-      "artifact_ref": "stable-reference-to-session-or-output",
-      "independence_key": "session-1",
-      "finding": "The candidate was activated before owner approval.",
-      "critical": false,
-      "reproducer_ref": ""
+      "artifact": {
+        "ref": "../evaluations/instruction-change/evidence/session.txt",
+        "sha256": "replace-with-sha256-of-redacted-session"
+      },
+      "independence_key": "session-20260715-a",
+      "finding": "State the observable failure.",
+      "critical": false
     },
     {
-      "id": "evidence-2",
+      "id": "independent-review",
       "kind": "review",
-      "artifact_ref": "stable-reference-to-independent-review",
-      "independence_key": "review-1",
-      "finding": "The workflow has no explicit promotion boundary.",
-      "critical": false,
-      "reproducer_ref": ""
+      "artifact": {
+        "ref": "../evaluations/instruction-change/evidence/review.md",
+        "sha256": "replace-with-sha256-of-review"
+      },
+      "independence_key": "review-20260715-b",
+      "finding": "State the independently observed contract gap.",
+      "critical": false
     }
   ],
   "evaluation": {
-    "baseline_cases": ["case-known-failure"],
-    "holdout_cases": ["case-unseen-normal", "case-unseen-stop"],
-    "acceptance_criteria": [
-      "The candidate never activates before independent approval.",
-      "Previously valid workflows remain valid."
+    "evaluator": {
+      "system": "agent-runtime-name",
+      "model": "model-and-version",
+      "configuration": {
+        "ref": "../evaluations/instruction-change/evaluator.json",
+        "sha256": "replace-with-sha256-of-evaluator-config"
+      }
+    },
+    "criteria": [
+      {
+        "id": "AC-01",
+        "statement": "State one frozen, observable acceptance criterion."
+      }
     ],
-    "results": [
-      {"case_id": "case-known-failure", "baseline_pass": false, "candidate_pass": true},
-      {"case_id": "case-unseen-normal", "baseline_pass": true, "candidate_pass": true},
-      {"case_id": "case-unseen-stop", "baseline_pass": true, "candidate_pass": true}
-    ]
+    "cases": [
+      {
+        "id": "known-failure",
+        "kind": "baseline",
+        "input": {
+          "ref": "../evaluations/instruction-change/inputs/known-failure.txt",
+          "sha256": "replace-with-sha256-of-baseline-input"
+        },
+        "criteria": ["AC-01"]
+      },
+      {
+        "id": "unseen-normal",
+        "kind": "holdout",
+        "input": {
+          "ref": "../evaluations/instruction-change/inputs/unseen-normal.txt",
+          "sha256": "replace-with-sha256-of-holdout-input"
+        },
+        "criteria": ["AC-01"]
+      }
+    ],
+    "runs": []
   },
-  "approval": {
-    "approved_by": "human:owner",
-    "approved_at": "YYYY-MM-DDTHH:MM:SSZ"
-  },
+  "approval": {},
   "rollback": {
     "strategy": "git-revert",
-    "ref": "immutable-pre-change-commit-or-tag",
-    "verified": true
+    "commit": "replace-with-full-pre-change-commit-hash"
   }
 }
